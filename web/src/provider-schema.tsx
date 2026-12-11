@@ -148,6 +148,7 @@ function Provenance({ projection }: { projection: ProjectionSummary }) {
     <summary>Projection provenance</summary>
     <dl className="reference-list">
       <div><dt>Provider source</dt><dd><code>{projection.source}</code></dd></div>
+      <div><dt>Recorded context</dt><dd><code>{contextLabel(projection)}</code></dd></div>
       <div><dt>Archive SHA-256</dt><dd><code className="digest">{projection.archive_sha256}</code></dd></div>
       <div><dt>Schema document SHA-256</dt><dd><code className="digest">{projection.schema_sha256}</code></dd></div>
       <div><dt>CLI document format</dt><dd><code>{projection.format_version}</code></dd></div>

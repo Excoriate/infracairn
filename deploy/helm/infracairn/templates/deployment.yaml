@@ -6,6 +6,8 @@
   (dict "key" .Values.secret.githubPrivateKey "env" "INFRACAIRN_GITHUB_PRIVATE_KEY_FILE" "file" "github.pem")
   (dict "key" .Values.secret.githubWebhookKey "env" "INFRACAIRN_GITHUB_WEBHOOK_SECRET_FILE" "file" "github-webhook")
   (dict "key" .Values.secret.githubBindingsKey "env" "INFRACAIRN_GITHUB_BINDINGS_FILE" "file" "github-bindings.json")
+  (dict "key" .Values.secret.artifactAttestationsKey "env" "INFRACAIRN_ATTESTATION_KEYS_FILE" "file" "artifact-attestation-keys.json")
+  (dict "key" .Values.secret.deploymentObservationsKey "env" "INFRACAIRN_ADOPTION_POLICIES_FILE" "file" "deployment-observation-policies.json")
 }}
 apiVersion: apps/v1
 kind: Deployment

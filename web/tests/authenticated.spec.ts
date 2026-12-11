@@ -172,3 +172,53 @@ test("real signed provider release renders recorded declarations and exact schem
   await expect(page.getByText("Breaking", { exact: true })).toHaveCount(0)
   expect(denied).toEqual([])
 })
+
+test("real attestation metadata and deployment reports respect exact artifact and reporter scope", async ({ page, context, baseURL }) => {
+  const origin = new URL(baseURL ?? "").origin
+  const fixtures = process.env.INFRACAIRN_LIVE_PROVIDER_SCHEMA_RELEASES
+  const attestationID = process.env.INFRACAIRN_LIVE_ATTESTATION_ID
+  const reporterFile = process.env.INFRACAIRN_LIVE_REPORTER_TOKEN_FILE
+  const adminFile = process.env.INFRACAIRN_LIVE_TOKEN_FILE
+  if (!fixtures || !attestationID || !reporterFile || !adminFile) throw new Error("Run the authenticated path with tests/serve-authenticated.py.")
+  const latest = (JSON.parse(fixtures) as Record<string, { id: string; archiveSHA256: string }>)["1.1.0"]
+  const observations = `/api/v1/releases/${latest.id}/deployments`
+  const document = `/api/v1/releases/${latest.id}/attestations/${attestationID}`
+  const calls: string[] = []
+  await context.route("**/*", (route) => {
+    const url = new URL(route.request().url())
+    calls.push(url.pathname)
+    return url.origin === origin ? route.continue() : route.abort()
+  })
+  await page.goto(`/releases/${latest.id}?tab=evidence&attestation=${attestationID}`)
+  await expect(page.getByRole("heading", { name: "This page is unavailable" })).toBeVisible()
+  expect(calls).not.toContain(observations)
+  const reporterRead = page.waitForResponse((response) => new URL(response.url()).pathname === observations)
+  await signIn(page, (await readFile(reporterFile, "utf8")).trim())
+  const reportResponse = await reporterRead
+  expect(reportResponse.status()).toBe(200)
+  const reports = await reportResponse.json() as { deployments: Array<{ report: { profile: string } }> }
+  expect(reports.deployments.map(({ report }) => report.profile)).toEqual(["browser-rollout"])
+  const attestation = page.getByRole("region", { name: "Artifact attestations" })
+  await expect(attestation.locator("summary")).toBeFocused()
+  await expect(attestation.getByText("fixture-attestor", { exact: true })).toBeVisible()
+  await expect(attestation.getByText(latest.archiveSHA256, { exact: true })).toBeVisible()
+  await expect(attestation.getByRole("textbox")).toHaveValue(`infracairn attest show ${latest.id} ${attestationID}`)
+  await expect(page.getByText("unfetched-sbom-component", { exact: true })).toHaveCount(0)
+  expect(calls).not.toContain(document)
+
+  const deployments = page.getByRole("region", { name: "Deployment observations" })
+  await deployments.locator("summary").filter({ hasText: "browser-rollout" }).press("Enter")
+  await expect(deployments.getByText("Deployment reported", { exact: true })).toBeVisible()
+  await expect(deployments.getByText("fixture/observe", { exact: true })).toBeVisible()
+  await expect(deployments.getByText("operator-rollout", { exact: true })).toHaveCount(0)
+  await expect(page.getByText("No compatibility result reported", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Account", exact: true }).press("Enter")
+  await page.getByRole("button", { name: "Sign out", exact: true }).press("Enter")
+  await expect(page.getByRole("heading", { name: "This page is unavailable" })).toBeVisible()
+  await expect(deployments).toHaveCount(0)
+
+  await signIn(page, (await readFile(adminFile, "utf8")).trim())
+  await expect(deployments.getByText("operator-rollout", { exact: true })).toBeVisible()
+  await expect(deployments.getByText("browser-rollout", { exact: true })).toBeVisible()
+  expect(calls).not.toContain(document)
+})

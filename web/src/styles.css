@@ -285,6 +285,7 @@ a.source-ref { display: inline-flex; min-block-size: var(--ic-target); align-ite
 .change-value { font-size: var(--ic-font-size-text); padding-block-start: var(--ic-space-1); }
 .evidence-list .contract-record summary { grid-template-columns: var(--ic-space-3) minmax(0, 1fr) minmax(5rem, auto); }
 .evidence-list .contract-record summary > span:not(.status) { display: grid; }
+.release-observations { margin-block-start: var(--ic-space-8); }
 
 .install { max-inline-size: 52rem; }
 .install-options { margin-block-end: var(--ic-space-4); }
@@ -345,7 +346,8 @@ a.source-ref { display: inline-flex; min-block-size: var(--ic-target); align-ite
 .operator-confirm p { max-inline-size: 64ch; overflow-wrap: anywhere; }
 .schema-context { display: flex; flex-wrap: wrap; align-items: start; gap: var(--ic-space-3) var(--ic-space-6); margin-block: var(--ic-space-4); }
 .schema-context label, .schema-filters label { display: grid; gap: var(--ic-space-1); min-inline-size: 0; }
-.schema-context select { max-inline-size: 100%; }
+.schema-context label { grid-template-columns: minmax(0, 1fr); max-inline-size: 100%; }
+.schema-context select { min-inline-size: 0; max-inline-size: 100%; }
 .schema-provenance { flex: 1 1 18rem; min-inline-size: 0; margin: 0; }
 .schema-provenance .reference-list { margin-block: var(--ic-space-2); }
 .schema-tabs { margin-block-end: var(--ic-space-6); }

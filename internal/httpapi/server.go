@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/Excoriate/infracairn/internal/access"
+	"github.com/Excoriate/infracairn/internal/adoption"
+	"github.com/Excoriate/infracairn/internal/attestation"
 	"github.com/Excoriate/infracairn/internal/blob"
 	"github.com/Excoriate/infracairn/internal/catalog"
 	"github.com/Excoriate/infracairn/internal/identity"
@@ -27,25 +29,27 @@ import (
 const cookieName = "infracairn_session"
 
 type Config struct {
-	DB             *catalog.DB
-	Blobs          blob.Store
-	Auth           *access.Directory
-	Identity       *identity.Service
-	BrowserOIDC    bool
-	Seal           *access.Seal
-	BaseURL        string
-	AllowLocalHTTP bool
-	Web            fs.FS
-	Logger         *slog.Logger
-	Storage        string
-	StorageID      string
-	ProbeDigest    string
-	UploadDir      string
-	UploadLimit    int64
-	TrustedKeys    map[string][]string
-	RecoveryTrust  *catalog.RecoveryTrust
-	VCS            *vcs.Service
-	MirrorSync     *mirrorsync.Service
+	DB               *catalog.DB
+	Blobs            blob.Store
+	Auth             *access.Directory
+	Identity         *identity.Service
+	BrowserOIDC      bool
+	Seal             *access.Seal
+	BaseURL          string
+	AllowLocalHTTP   bool
+	Web              fs.FS
+	Logger           *slog.Logger
+	Storage          string
+	StorageID        string
+	ProbeDigest      string
+	UploadDir        string
+	UploadLimit      int64
+	TrustedKeys      map[string][]string
+	RecoveryTrust    *catalog.RecoveryTrust
+	VCS              *vcs.Service
+	MirrorSync       *mirrorsync.Service
+	AttestationKeys  attestation.Trust
+	AdoptionPolicies []adoption.Policy
 }
 
 type server struct {
@@ -103,6 +107,12 @@ func (s *server) routes() {
 	m.HandleFunc("GET /api/v1/releases", s.listReleases)
 	m.HandleFunc("GET /api/v1/releases/{id}", s.release)
 	m.HandleFunc("GET /api/v1/releases/{id}/documentation", s.moduleDocumentation)
+	m.HandleFunc("GET /api/v1/releases/{id}/delivery-status", s.deliveryStatus)
+	m.HandleFunc("GET /api/v1/releases/{id}/attestations", s.artifactAttestations)
+	m.HandleFunc("GET /api/v1/releases/{id}/attestations/{record}", s.artifactAttestationDocument)
+	m.HandleFunc("POST /api/v1/releases/{id}/attestations", s.recordArtifactAttestation)
+	m.HandleFunc("GET /api/v1/releases/{id}/deployments", s.deploymentObservations)
+	m.HandleFunc("POST /api/v1/releases/{id}/deployments", s.recordDeployment)
 	m.HandleFunc("GET /api/v1/releases/{id}/provider-schema", s.getProviderSchemas)
 	m.HandleFunc("POST /api/v1/releases/{id}/provider-schema", s.recordProviderSchema)
 	m.HandleFunc("GET /api/v1/provider-schema/compare", s.compareProviderSchemas)

@@ -7,6 +7,7 @@ import { can, coordinate, exactAddress, kindLabel, releaseURL, safeLink, version
 import type { Change, Identity, Release, TestEvidence } from "./model"
 import { Link, useNavigation } from "./navigation"
 import { ReleaseMarkdown } from "./release-markdown"
+import { Attestations, Deployments } from "./release-observations"
 
 const ProviderSchema = lazy(async () => ({ default: (await import("./provider-schema")).ProviderSchema }))
 const ModuleDocumentation = lazy(async () => ({ default: (await import("./module-documentation")).ModuleDocumentation }))
@@ -99,7 +100,7 @@ export function ReleasePage({ id, identity }: { id: string; identity?: Identity 
       {tab === "compare" && <Compare release={record} related={related}
         loadingVersions={versions.pending} versionError={versions.error} retryVersions={() => setVersionRefresh(versionRefresh + 1)} />}
       {tab === "documentation" && <Suspense fallback={<Loading>Loading documentation view…</Loading>}><ModuleDocumentation release={record} /></Suspense>}
-      {tab === "evidence" && <Evidence release={record} />}
+      {tab === "evidence" && <Evidence release={record} identity={identity} />}
       {tab === "install" && <Install release={record} />}
       {can(identity, "approver", record.manifest.namespace) && tab === "overview" && <ReleaseActions release={record} refresh={() => setRefresh(refresh + 1)} />}
     </div>}
@@ -142,14 +143,20 @@ function Platforms({ release }: { release: Release }) {
   </section>
 }
 
-function Evidence({ release }: { release: Release }) {
+function Evidence({ release, identity }: { release: Release; identity?: Identity }) {
   const subjects = release.evidence ?? []
   const digest = release.manifest.archive?.sha256 ?? release.manifest_sha256
-  return <section>
-    <header className="section-lead"><h2>Compatibility evidence</h2><p>Each result applies to the reported profile, engine, dependency locks and artifact.</p></header>
-    {subjects.length ? <div className="evidence-list">{subjects.map((result) => <EvidenceRecord key={`${result.run_id}:${result.actor}:${result.profile}`} result={result} candidateDigest={digest} />)}</div>
-      : <Message title="No compatibility result reported"><p>Compatibility remains unknown for untested profiles.</p></Message>}
-  </section>
+  const canReviewDeployments = release.state === "active" && Boolean(identity?.actor) &&
+    (can(identity, "approver", release.manifest.namespace) || can(identity, "namespace_admin", release.manifest.namespace) || can(identity, "deployment_reporter", release.manifest.namespace))
+  return <>
+    <section aria-labelledby="compatibility-evidence-title">
+      <header className="section-lead"><h2 id="compatibility-evidence-title">Compatibility evidence</h2><p>Each result applies to the reported profile, engine, dependency locks and artifact.</p></header>
+      {subjects.length ? <div className="evidence-list">{subjects.map((result) => <EvidenceRecord key={`${result.run_id}:${result.actor}:${result.profile}`} result={result} candidateDigest={digest} />)}</div>
+        : <Message title="No compatibility result reported"><p>Compatibility remains unknown for untested profiles.</p></Message>}
+    </section>
+    <Attestations release={release} />
+    {canReviewDeployments && <Deployments release={release} />}
+  </>
 }
 
 function EvidenceRecord({ result, candidateDigest }: { result: TestEvidence; candidateDigest: string }) {

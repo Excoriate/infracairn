@@ -68,6 +68,10 @@ func serve(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	attestationKeys, adoptionPolicy, err := observationConfig(*public)
+	if err != nil {
+		return err
+	}
 	var recoveryTrust *catalog.RecoveryTrust
 	if file := os.Getenv("INFRACAIRN_RECOVERY_TRUST_FILE"); file != "" {
 		trust, err := readBundleTrust(file)
@@ -174,7 +178,8 @@ func serve(ctx context.Context, args []string) error {
 	handler, err := httpapi.New(httpapi.Config{DB: db, Blobs: store, Auth: auth, Seal: seal, BaseURL: *public,
 		AllowLocalHTTP: *allowLocal, Web: ui, Logger: logger, UploadDir: staging, Storage: storage,
 		TrustedKeys: keys, ProbeDigest: probeDigest, Identity: federation, BrowserOIDC: browserOIDC,
-		RecoveryTrust: recoveryTrust, VCS: github, MirrorSync: mirrors, StorageID: storageID})
+		RecoveryTrust: recoveryTrust, VCS: github, MirrorSync: mirrors, StorageID: storageID,
+		AttestationKeys: attestationKeys, AdoptionPolicies: adoptionPolicy})
 	if err != nil {
 		return err
 	}
@@ -200,6 +205,7 @@ func serve(ctx context.Context, args []string) error {
 	}()
 	runCtx, stopRun := context.WithCancel(ctx)
 	defer stopRun()
+	go runDeploymentRetention(runCtx, db)
 	var vcsResult chan error
 	if github != nil {
 		vcsResult = make(chan error, 1)

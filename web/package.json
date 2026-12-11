@@ -9,7 +9,7 @@
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
     "preview": "vite preview",
-    "test": "playwright test"
+    "test": "node tests/run-playwright.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

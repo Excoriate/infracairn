@@ -1,5 +1,5 @@
 export type Kind = "module" | "provider" | "mirror"
-export type Role = "admin" | "publisher" | "approver" | "reader" | "evidence"
+export type Role = "admin" | "namespace_admin" | "publisher" | "approver" | "reader" | "evidence" | "deployment_reporter"
 export interface Identity {
   actor: string
   roles: Role[]

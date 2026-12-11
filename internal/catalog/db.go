@@ -87,7 +87,7 @@ func Open(ctx context.Context, driver, location string) (*DB, error) {
 				return err
 			}
 		}
-		for _, group := range [][]string{schema, recoverySchema, migrationSchema, providerSchemaDDL, searchSchema} {
+		for _, group := range [][]string{schema, recoverySchema, migrationSchema, providerSchemaDDL, searchSchema, attestationDDL, adoptionDDL} {
 			for _, statement := range group {
 				if _, err := tx.ExecContext(ctx, statement); err != nil {
 					return err

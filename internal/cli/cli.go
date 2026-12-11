@@ -41,6 +41,9 @@ Read:
   search [query]                 Search the visible registry catalog.
   show <release-id>              Inspect a release and visible evidence.
   docs <release-id>              Inspect exact-version module documentation.
+  discovery                      Inspect native service discovery on this origin.
+  delivery check [--os <os> --arch <arch>] <id>
+                                 Verify the admitted artifacts can be read back.
   versions --kind <kind> --namespace <ns> --name <name>
            [--system <system>] [--origin <hostname>]
                                  List visible versions of a package.
@@ -53,6 +56,9 @@ Read:
   vcs jobs [job-id]              Inspect GitHub App staging receipts.
   mirror list                    List authorized upstream sync intents.
   mirror status <intent>         Inspect an intent and its current release.
+  attest list <id>               List signed provenance and SBOM records.
+  attest show <id> <record-id>   Retrieve the exact signed document.
+  deployment list <id>           List deployment observations allowed by your scope.
   provider schema --id <id>      List recorded provider schema contexts.
            [--os <os> --arch <arch> --engine <engine> --engine-version <version>]
                                  Request the exact observation for a context.
@@ -63,6 +69,8 @@ Read:
                                  Explain a supplied provider constraint set locally.
 
 Write:
+  attest record --file <signed.json> <id>
+  deployment record --file <signed.json> <id>
   provider record-schema --file <envelope.json> <id>
                                  Record an artifact-bound schema observation.
   mirror sync <intent>           Verify upstream artifacts and stage a candidate.
@@ -83,6 +91,9 @@ Write:
                                  Submit evidence for an exact release.
 
 Other:
+  attest sign --document <json> --key-file <key> --namespace <ns> --release-id <id>
+              --archive-sha256 <digest> --format <format> [--os <os> --arch <arch>]
+  deployment sign --file <unsigned.json> --principal-id <credential-id> --key-file <key>
   auth workload --subject-token-file <file> --out <new-token-file>
                                  Exchange an exact workload identity for a scoped registry token.
   bundle help                     Inspect signed transfer and recovery commands.
@@ -95,6 +106,8 @@ Global options, before the command:
   --url <origin>          Registry HTTPS origin; defaults to INFRACAIRN_URL.
   --token-file <path>     Read a token from a private file; otherwise use
                           INFRACAIRN_TOKEN. Tokens are never CLI arguments.
+  --ca-file <path>        Add private PEM roots for this registry connection.
+                          Defaults to INFRACAIRN_CA_FILE when set.
   --allow-http-loopback  Permit HTTP on a literal loopback IP for local use.
   --timeout <duration>   Overall deadline; default 60s.
 
@@ -117,6 +130,7 @@ var (
 type globalOptions struct {
 	origin        string
 	tokenPath     string
+	caPath        string
 	allowLoopback bool
 	timeout       time.Duration
 }
@@ -171,6 +185,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	flags := recognizer("infracairn")
 	flags.StringVar(&opts.origin, "url", getenv("INFRACAIRN_URL"), "")
 	flags.StringVar(&opts.tokenPath, "token-file", "", "")
+	flags.StringVar(&opts.caPath, "ca-file", getenv("INFRACAIRN_CA_FILE"), "")
 	flags.BoolVar(&opts.allowLoopback, "allow-http-loopback", false, "")
 	flags.DurationVar(&opts.timeout, "timeout", time.Minute, "")
 	if err := flags.Parse(args); err != nil {
@@ -273,6 +288,16 @@ func parseInvocation(ctx context.Context, args []string) (invocation, *failure) 
 			_, document := m["documentation"].(map[string]any)
 			return ok && m["release_id"] == rest[0] && document && stringFields(v, "archive_sha256")
 		}), nil
+	case "discovery":
+		if len(rest) != 0 {
+			return invocation{}, usage("Usage: infracairn discovery")
+		}
+		return get("/.well-known/terraform.json", nil, func(v any) bool {
+			m, ok := v.(map[string]any)
+			return ok && m["modules.v1"] == "/v1/modules/" && m["providers.v1"] == "/v1/providers/"
+		}), nil
+	case "delivery":
+		return deliveryCheck(rest)
 	case "versions":
 		return versions(rest)
 	case "compare":
@@ -330,6 +355,8 @@ func parseInvocation(ctx context.Context, args []string) (invocation, *failure) 
 		return mirrorCommand(rest)
 	case "provider":
 		return providerCommand(rest)
+	case "attest", "deployment":
+		return observationCommand(verb, rest)
 	case "publish":
 		return publish(ctx, rest)
 	case "promote", "revoke", "deprecate":

@@ -163,7 +163,7 @@ func compatibleSelectors(a, b map[string]string) bool {
 }
 
 func validBinding(b Binding, p policy) bool {
-	if !namePattern.MatchString(b.ID) || !opaqueText(b.Actor, 256) || len(b.Roles) == 0 || len(b.Roles) > 6 ||
+	if !namePattern.MatchString(b.ID) || !opaqueText(b.Actor, 256) || len(b.Roles) == 0 || len(b.Roles) > 7 ||
 		len(b.Claims) == 0 || len(b.Claims) > 24 || len(b.Namespaces) > 64 || len(b.Preview) > 64 || len(b.Profiles) > 32 {
 		return false
 	}
@@ -179,7 +179,7 @@ func validBinding(b Binding, p policy) bool {
 	hasAdmin := false
 	for _, role := range b.Roles {
 		switch role {
-		case access.Reader, access.Publisher, access.Evidence:
+		case access.Reader, access.Publisher, access.Evidence, access.DeploymentReporter:
 		case access.Admin, access.NamespaceAdmin, access.Approver:
 			if p.mode == "workload" {
 				return false

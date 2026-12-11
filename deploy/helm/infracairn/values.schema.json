@@ -35,7 +35,9 @@
         "mirrorIntentsKey": { "type": "string" },
         "githubPrivateKey": { "type": "string" },
         "githubWebhookKey": { "type": "string" },
-        "githubBindingsKey": { "type": "string" }
+        "githubBindingsKey": { "type": "string" },
+        "artifactAttestationsKey": { "type": "string" },
+        "deploymentObservationsKey": { "type": "string" }
       }
     },
     "storage": {

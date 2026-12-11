@@ -1,0 +1,106 @@
+stages:
+  - package
+  - publish
+
+variables:
+  INFRACAIRN_URL: "https://registry.example.test"
+  INFRACAIRN_NAMESPACE: "networking"
+  INFRACAIRN_MODULE_NAME: "network"
+  INFRACAIRN_MODULE_SYSTEM: "aws"
+  INFRACAIRN_MODULE_DIR: "modules/network"
+
+package-infracairn-module:
+  stage: package
+  tags: [infracairn-protected]
+  retry: 0
+  rules: &infracairn_release_rules
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_COMMIT_TAG == "v1.2.3"'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_COMMIT_BRANCH == "main" && $INFRACAIRN_RELEASE_VERSION'
+    - when: never
+  script:
+    - |
+      set -eu
+      version=${INFRACAIRN_RELEASE_VERSION:-}
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        version=${CI_COMMIT_TAG#v}
+      fi
+      test -n "$version"
+      mkdir -p ci-output
+      git archive --format=zip --output=ci-output/module.zip \
+        "$CI_COMMIT_SHA:$INFRACAIRN_MODULE_DIR"
+      checksum_line=$(sha256sum ci-output/module.zip)
+      archive_sha=${checksum_line%% *}
+      archive_size=$(wc -c < ci-output/module.zip | tr -d '[:space:]')
+      jq -n --arg namespace "$INFRACAIRN_NAMESPACE" --arg name "$INFRACAIRN_MODULE_NAME" \
+        --arg system "$INFRACAIRN_MODULE_SYSTEM" --arg version "$version" \
+        --arg commit "$CI_COMMIT_SHA" --arg sha "$archive_sha" --argjson size "$archive_size" \
+        '{kind:"module",$namespace,$name,$system,$version,source_commit:$commit,
+          archive:{filename:"module.zip",sha256:$sha,size:$size}}' > ci-output/manifest.json
+  artifacts:
+    paths:
+      - ci-output/module.zip
+      - ci-output/manifest.json
+
+publish-infracairn-module:
+  stage: publish
+  tags: [infracairn-protected]
+  retry: 0
+  rules: *infracairn_release_rules
+  needs:
+    - job: package-infracairn-module
+      artifacts: true
+  id_tokens:
+    INFRACAIRN_ID_TOKEN:
+      aud: "https://registry.example.test/ci"
+  script:
+    - |
+      set +x
+      set -eu
+      umask 077
+      scratch=$(mktemp -d /tmp/infracairn-ci.XXXXXXXX)
+      cleanup() {
+        rm -f "$scratch/issuer.jwt" "$scratch/access.token" "$scratch/whoami.json" \
+          "$scratch/staged.json" "$scratch/shown.json"
+        rmdir "$scratch"
+      }
+      trap cleanup EXIT
+      trap 'exit 1' HUP INT TERM
+
+      version=${INFRACAIRN_RELEASE_VERSION:-}
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        version=${CI_COMMIT_TAG#v}
+      fi
+      test -n "$version"
+      checksum_line=$(sha256sum ci-output/module.zip)
+      archive_sha=${checksum_line%% *}
+      jq -e --arg commit "$CI_COMMIT_SHA" --arg sha "$archive_sha" --arg version "$version" \
+        --arg namespace "$INFRACAIRN_NAMESPACE" --arg name "$INFRACAIRN_MODULE_NAME" \
+        --arg system "$INFRACAIRN_MODULE_SYSTEM" \
+        '.kind=="module" and .namespace==$namespace and .name==$name and .system==$system
+         and .version==$version and .source_commit==$commit and .archive.filename=="module.zip"
+         and .archive.sha256==$sha' ci-output/manifest.json >/dev/null
+
+      printf '%s\n' "$INFRACAIRN_ID_TOKEN" > "$scratch/issuer.jwt"
+      unset INFRACAIRN_ID_TOKEN INFRACAIRN_TOKEN
+      infracairn --url "$INFRACAIRN_URL" auth workload \
+        --subject-token-file "$scratch/issuer.jwt" --out "$scratch/access.token"
+      rm -f "$scratch/issuer.jwt"
+      infracairn --url "$INFRACAIRN_URL" --token-file "$scratch/access.token" whoami > "$scratch/whoami.json"
+      jq -e --arg namespace "$INFRACAIRN_NAMESPACE" \
+        '(.credential_id | startswith("oidc:workload:")) and .roles==["publisher"]
+         and .namespaces==[$namespace]' "$scratch/whoami.json" >/dev/null
+
+      infracairn --url "$INFRACAIRN_URL" --token-file "$scratch/access.token" publish \
+        --manifest ci-output/manifest.json --artifact-dir ci-output > "$scratch/staged.json"
+      release_id=$(jq -er '.id | select(test("^[0-9a-f]{64}$"))' "$scratch/staged.json")
+      manifest_sha=$(jq -er '.manifest_sha256 | select(test("^[0-9a-f]{64}$"))' "$scratch/staged.json")
+      infracairn --url "$INFRACAIRN_URL" --token-file "$scratch/access.token" show "$release_id" > "$scratch/shown.json"
+      jq -e --arg id "$release_id" --arg manifest "$manifest_sha" --arg sha "$archive_sha" \
+        --arg commit "$CI_COMMIT_SHA" \
+        'select(.id==$id and .state=="candidate" and .manifest_sha256==$manifest
+         and .manifest.source_commit==$commit and .manifest.archive.sha256==$sha)
+         | {release_id:.id,manifest_sha256,state,source_commit:.manifest.source_commit,archive:.manifest.archive}' \
+        "$scratch/shown.json" > ci-output/publication.json
+  artifacts:
+    paths:
+      - ci-output/publication.json

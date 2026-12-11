@@ -1,0 +1,84 @@
+{
+  "archive": {
+    "bytes": 170,
+    "release_id": "fae78eb2876f9918a90ae10cf3af9a4a0a71af51aad2dc3be7ed00d3651a83e8",
+    "revoked_archive_sha256": "f6921262b9e539d04e945ef8b82315e8ebfd20e0b5180242f57b3aaa92fb5f0b",
+    "revoked_release_id": "67fc20dd313d863a161b0d2adf7d4ad5337bcd40648b74d8cf47d256746f3eaf",
+    "sha256": "e628f0bfaaaa17c160de5680da6f158a380f3852dff3487088f3132b3dfb7e57"
+  },
+  "audit_event_count": 6,
+  "backup": {
+    "catalog_sha256": "a0ccf07a3105ac594ea2cbdbf199f92eac44a090a5329f89902777d4fd7aaae3",
+    "manifest_sha256": "e97c4b0b7081f2d9550c6e6ed1669e68ba0135101f158a120f0b822c2495716d",
+    "object_count": 3,
+    "separate_credential_and_trust_bindings": true,
+    "sqlite_backup_api": true,
+    "sqlite_version": "3.46.1"
+  },
+  "baseline": {
+    "binary_sha256": "b7b7f6606705f8c81557c1c1604dfc25b81f413deef64a97d2321eb3212428a8",
+    "revision": "e1ab2036c1c3e1c8114a4b7d45082ae832aba0e2"
+  },
+  "clients": {
+    "terraform": {
+      "installed_main_sha256": {
+        "before": "ccdafea46c0a2fe44e591520ed19620a4b590c86098ae156f4f73b51744ce5f7",
+        "rolled_back": "ccdafea46c0a2fe44e591520ed19620a4b590c86098ae156f4f73b51744ce5f7",
+        "upgraded": "ccdafea46c0a2fe44e591520ed19620a4b590c86098ae156f4f73b51744ce5f7"
+      },
+      "target": "linux/amd64",
+      "version": "1.17.3"
+    },
+    "tofu": {
+      "installed_main_sha256": {
+        "before": "ccdafea46c0a2fe44e591520ed19620a4b590c86098ae156f4f73b51744ce5f7",
+        "rolled_back": "ccdafea46c0a2fe44e591520ed19620a4b590c86098ae156f4f73b51744ce5f7",
+        "upgraded": "ccdafea46c0a2fe44e591520ed19620a4b590c86098ae156f4f73b51744ce5f7"
+      },
+      "target": "linux/amd64",
+      "version": "1.13.11"
+    }
+  },
+  "fixture": {
+    "clients_from_pinned_archives": true,
+    "clients_sha256": {
+      "terraform": "1adb12a74e822f9e41db5716c1b07e361bd488aaf984d5bb6b315ec07b2b7525",
+      "tofu": "932936976b1de05f122dd3ead932364280a1078d0cc960345646d3656c9251a6"
+    },
+    "network": "none",
+    "tools_image_id": "sha256:13fa83a580918e4709b44582c208bb5ba9dbcfe1c209109b624f25fe5220b331"
+  },
+  "observations": {
+    "audit_history_equal": true,
+    "different_origin_refused_restore": true,
+    "different_store_layout_refused_restore": true,
+    "held_active_ticket_redeemed_after_upgrade_and_rollback": true,
+    "held_revoked_ticket_denied_after_upgrade_and_rollback": true,
+    "missed_source_object_refused_capture": true,
+    "missing_backup_object_refused_restore": true,
+    "partial_configuration_refused_restore": true,
+    "rollback_started_from_pre_upgrade_database": true,
+    "scoped_access_preserved": true,
+    "unreferenced_object_excluded": true,
+    "upgrade_trial_used_reads_only": true
+  },
+  "observed_at": "2026-12-11T10:08:02+00:00",
+  "profile": "single-node-sqlite-filesystem-linux-loopback",
+  "status": "passed",
+  "upgrade": {
+    "binary_sha256": "06c29d7e86826ddb23ae374abd50c66cd1dc2b5fc7a215c2329be778b65412cf",
+    "catalog_tables_added": [
+      "migration_control",
+      "provider_schemas",
+      "release_search",
+      "release_search_term_id",
+      "release_search_terms",
+      "release_search_terms_config",
+      "release_search_terms_data",
+      "release_search_terms_docsize",
+      "release_search_terms_idx"
+    ],
+    "checkout_head": "e1ab2036c1c3e1c8114a4b7d45082ae832aba0e2",
+    "checkout_modified": true
+  }
+}

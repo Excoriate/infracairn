@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 import secrets
 import socket
@@ -69,7 +70,8 @@ def seed_provider_schemas(binary: Path, origin: str, fixtures: Path, token_path:
     for version in ("1.0.0", "1.1.0"):
         manifest_path = fixtures / version / "manifest.json"
         archive_sha = json.loads(manifest_path.read_bytes())["platforms"][0]["archive"]["sha256"]
-        release_id = registry_cli("publish", "--manifest", str(manifest_path))["id"]
+        candidate = registry_cli("publish", "--manifest", str(manifest_path))
+        release_id = candidate["id"]
         attributes = {"name": {"type": "string", "required": True}}
         if version == "1.1.0":
             attributes["routing_domain"] = {"type": "string", "required": True}
@@ -97,8 +99,68 @@ def seed_provider_schemas(binary: Path, origin: str, fixtures: Path, token_path:
                 if response.status != 201 or receipt.get("recorded") is not True or receipt.get("release_id") != release_id:
                     raise RuntimeError("The registry did not record the provider schema fixture.")
         registry_cli("promote", "--reason", "Publish the signed browser schema fixture.", release_id)
-        releases[version] = {"id": release_id, "archiveSHA256": archive_sha}
+        releases[version] = {"id": release_id, "archiveSHA256": archive_sha, "manifestSHA256": candidate["manifest_sha256"]}
     return releases
+
+
+def local_observation_command(binary: Path, temp: Path, env: dict, *args: str) -> dict:
+    invoked = subprocess.run([str(binary), *args], cwd=temp, env=env, capture_output=True, timeout=15)
+    if invoked.returncode:
+        raise RuntimeError(f"Observation fixture command failed ({args[0]} {args[1]}, exit {invoked.returncode}).")
+    return json.loads(invoked.stdout)
+
+
+def prepare_observation_config(binary: Path, temp: Path, origin: str, env: dict) -> None:
+    def key(name: str) -> str:
+        return local_observation_command(binary, temp, env, "bundle", "keygen", "--key-id", name,
+                                         "--out", str(temp / f"{name}.json"))["public_key"]
+
+    attest_public = key("fixture-attestor")
+    report_public = key("fixture-reporter").rstrip("=").replace("+", "-").replace("/", "_")
+    trust, policies = temp / "attestation-trust.json", temp / "deployment-policies.json"
+    private_file(trust, json.dumps({"browser": {"fixture-attestor": attest_public}}))
+    enrolled = [("browser-reporter", "browser-rollout"), ("browser-operator", "operator-rollout")]
+    private_file(policies, json.dumps([{
+        "origin": origin, "namespace": "browser", "principal_id": principal, "workflow": "fixture/observe", "profile": profile,
+        "target": "linux_amd64", "ed25519_public_key": report_public, "max_age_seconds": 300, "retention_seconds": 3600,
+    } for principal, profile in enrolled]))
+    env["INFRACAIRN_ATTESTATION_KEYS_FILE"] = str(trust)
+    env["INFRACAIRN_ADOPTION_POLICIES_FILE"] = str(policies)
+
+
+def seed_release_observations(binary: Path, temp: Path, origin: str, latest: dict, operator: str, reporter: str, env: dict) -> str:
+    endpoint = f"{origin}/api/v1/releases/{latest['id']}"
+
+    def record(kind: str, signed: dict, credential: str) -> dict:
+        request = Request(f"{endpoint}/{kind}", method="POST",
+                          headers={"Authorization": f"Bearer {credential}", "Content-Type": "application/json"},
+                          data=json.dumps(signed).encode())
+        with LOCAL_HTTP.open(request, timeout=5) as response:
+            receipt = json.load(response)
+            if response.status != 201 or receipt.get("recorded") is not True:
+                raise RuntimeError(f"Registry did not record the {kind} fixture.")
+            return receipt
+
+    document = temp / "provider.cdx.json"
+    private_file(document, json.dumps({"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
+                                      "components": [{"type": "library", "name": "unfetched-sbom-component"}]}))
+    signed = local_observation_command(binary, temp, env, "attest", "sign", "--namespace", "browser", "--release-id", latest["id"],
+                                       "--archive-sha256", latest["archiveSHA256"], "--os", "linux", "--arch", "amd64",
+                                       "--format", "cyclonedx", "--document", str(document), "--key-file", str(temp / "fixture-attestor.json"))
+    attestation_id = record("attestations", signed, operator)["attestation"]["id"]
+    for principal, profile, credential in [("browser-reporter", "browser-rollout", reporter), ("browser-operator", "operator-rollout", operator)]:
+        report = temp / f"{profile}.json"
+        private_file(report, json.dumps({
+            "schema_version": 1, "origin": origin, "namespace": "browser", "workflow": "fixture/observe", "profile": profile,
+            "target": "linux_amd64", "engine": "terraform", "engine_version": "1.11.4", "lock_sha256": "1" * 64,
+            "observed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "result": "deployed",
+            "workflow_run_sha256": hashlib.sha256(profile.encode()).hexdigest(),
+            "release": {"release_id": latest["id"], "manifest_sha256": latest["manifestSHA256"], "archive_sha256": latest["archiveSHA256"]},
+        }))
+        signed = local_observation_command(binary, temp, env, "deployment", "sign", "--principal-id", principal, "--file", str(report),
+                                           "--key-file", str(temp / "fixture-reporter.json"))
+        record("deployments", signed, credential)
+    return attestation_id
 
 
 def run() -> None:
@@ -114,16 +176,21 @@ def run() -> None:
         token_path = temp / "token"
         provider_token = secrets.token_urlsafe(32)
         provider_token_path = temp / "provider-token"
+        reporter_token = secrets.token_urlsafe(32)
+        reporter_token_path = temp / "reporter-token"
         credentials = temp / "credentials.json"
         mirror_intents = temp / "mirror-intents.json"
         archive = temp / "gateway.zip"
         private_file(token_path, token)
         private_file(provider_token_path, provider_token)
+        private_file(reporter_token_path, reporter_token)
         private_file(credentials, json.dumps([
             {"id": "browser-operator", "actor": "browser-operator", "roles": ["admin"],
              "token_sha256": hashlib.sha256(token.encode()).hexdigest()},
             {"id": "browser-publisher", "actor": "browser-publisher", "roles": ["publisher"], "namespaces": ["browser"],
              "token_sha256": hashlib.sha256(provider_token.encode()).hexdigest()},
+            {"id": "browser-reporter", "actor": "browser-reporter", "roles": ["reader", "deployment_reporter"], "namespaces": ["browser"],
+             "token_sha256": hashlib.sha256(reporter_token.encode()).hexdigest()},
         ]))
         provider_origin = "registry.browser.example"
         private_file(mirror_intents, json.dumps([{
@@ -151,6 +218,7 @@ def run() -> None:
         env["NO_PROXY"] = env["no_proxy"] = "127.0.0.1"
         provider_fixtures = prepare_provider_fixtures(temp, env)
         env["INFRACAIRN_TRUSTED_KEYS_FILE"] = str(provider_fixtures / "trusted-keys.json")
+        prepare_observation_config(binary, temp, origin, env)
         with (temp / "registry.log").open("wb") as logs:
             server = subprocess.Popen([
                 str(binary), "serve", "--listen", f"127.0.0.1:{port}", "--public-url", origin,
@@ -167,8 +235,11 @@ def run() -> None:
                 env["INFRACAIRN_LIVE_URL"] = origin
                 env["INFRACAIRN_LIVE_TOKEN_FILE"] = str(token_path)
                 env["INFRACAIRN_LIVE_PROVIDER_TOKEN_FILE"] = str(provider_token_path)
+                env["INFRACAIRN_LIVE_REPORTER_TOKEN_FILE"] = str(reporter_token_path)
                 env["INFRACAIRN_LIVE_ARCHIVE"] = str(archive)
-                env["INFRACAIRN_LIVE_PROVIDER_SCHEMA_RELEASES"] = json.dumps(seed_provider_schemas(binary, origin, provider_fixtures, token_path, token, env))
+                releases = seed_provider_schemas(binary, origin, provider_fixtures, token_path, token, env)
+                env["INFRACAIRN_LIVE_PROVIDER_SCHEMA_RELEASES"] = json.dumps(releases)
+                env["INFRACAIRN_LIVE_ATTESTATION_ID"] = seed_release_observations(binary, temp, origin, releases["1.1.0"], token, reporter_token, env)
                 subprocess.run(["npm", "test"], cwd=ROOT / "web", env=env, check=True, timeout=90)
             finally:
                 server.terminate()

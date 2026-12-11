@@ -376,6 +376,108 @@ test("compare shows actual source consequence and preserves stale and mismatched
   await expect(page.getByText("Passed", { exact: true })).toHaveCount(0)
 })
 
+const attestationID = "0".repeat(64)
+const attestation = {
+  id: attestationID, release_id: latestID, namespace: "platform", archive_sha256: archiveDigest, format: "cyclonedx",
+  specification_version: "1.6", document_sha256: "1".repeat(64), key_id: "release-ci", status: "publisher-submitted",
+  signer_key_sha256: "2".repeat(64), observed_at: "2026-03-20T14:00:00Z", actor: "platform-release",
+}
+const deployment = {
+  report: {
+    profile: "consumer-private-east", target: "linux_amd64", engine: "opentofu", engine_version: "1.10.3", workflow: "directory/observe",
+    observed_at: "2026-03-20T14:00:00Z", result: "deployed", signature: "raw-signature-is-not-rendered",
+    release: { release_id: latestID, archive_sha256: archiveDigest, manifest_sha256: release.manifest_sha256 },
+  },
+  accepted_at: "2026-03-20T14:01:00Z", retain_until: "2026-05-20T14:00:00Z", statement_sha256: "3".repeat(64), signer_sha256: "4".repeat(64),
+}
+
+test("release attestations use metadata-only links, exact archive binding, and keyboard focus", async ({ page }) => {
+  await fixture(page)
+  await page.setViewportSize({ width: 320, height: 812 })
+  const requested: string[] = []
+  page.on("request", (req) => {
+    const path = new URL(req.url()).pathname
+    if (path.includes("attestations") || path.endsWith("/deployments")) requested.push(path)
+  })
+  await page.route(`**/api/v1/releases/${latestID}/attestations`, (route) => route.fulfill({ json: { attestations: [
+    attestation, { ...attestation, id: "9".repeat(64), archive_sha256: "9".repeat(64), key_id: "mismatch-should-stay-hidden" },
+  ] } }))
+  await page.goto(`/releases/${latestID}?tab=evidence`)
+  await expect(page.getByRole("heading", { name: "Compatibility evidence" })).toBeVisible()
+  const panel = page.getByRole("region", { name: "Artifact attestations" })
+  const disclosure = panel.locator("summary").filter({ hasText: "CycloneDX SBOM" })
+  await disclosure.press("Enter")
+  await expect(disclosure).toBeFocused()
+  await expect(panel.getByText("Publisher submitted", { exact: true })).toBeVisible()
+  await expect(panel.getByText("release-ci", { exact: true })).toBeVisible()
+  await expect(panel.getByText(/could not be matched/)).toBeVisible()
+  await expect(panel.getByText("mismatch-should-stay-hidden", { exact: true })).toHaveCount(0)
+  await expect(panel.getByRole("textbox", { name: "Retrieve CycloneDX SBOM · Module archive" })).toHaveValue(`infracairn attest show ${latestID} ${attestationID}`)
+  await panel.getByRole("link", { name: "Link to this attestation" }).press("Enter")
+  await expect(page).toHaveURL(new RegExp(`attestation=${attestationID}$`))
+  await page.reload()
+  await expect(disclosure).toBeFocused()
+  await expect(panel.getByText("release-ci", { exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Deployment observations" })).toHaveCount(0)
+  expect(requested.length).toBeGreaterThan(0)
+  expect(requested.every((path) => path === `/api/v1/releases/${latestID}/attestations`)).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
+test("deployment observations remain private and disappear after signing out", async ({ page }) => {
+  await fixture(page, { user: { actor: "scoped-approver", roles: ["approver"], namespaces: ["platform"] } })
+  const calls: string[] = []
+  await page.route(`**/api/v1/releases/*/deployments`, (route) => {
+    calls.push(new URL(route.request().url()).pathname)
+    return route.fulfill({ json: { deployments: [deployment, { ...deployment, statement_sha256: "5".repeat(64), report: {
+      ...deployment.report, profile: "mismatch-should-stay-hidden", release: { ...deployment.report.release, manifest_sha256: "0".repeat(64) },
+    } }] } })
+  })
+  await page.goto(`/releases/${latestID}?tab=evidence`)
+  const panel = page.getByRole("region", { name: "Deployment observations" })
+  const disclosure = panel.locator("summary").filter({ hasText: "consumer-private-east" })
+  await disclosure.press("Enter")
+  await expect(disclosure).toBeFocused()
+  await expect(panel.getByText("Deployment reported", { exact: true })).toBeVisible()
+  await expect(panel.getByText("directory/observe", { exact: true })).toBeVisible()
+  await expect(panel.getByText("Retained until", { exact: true })).toBeVisible()
+  await expect(panel.getByText(/could not be matched/)).toBeVisible()
+  await expect(panel.getByText("mismatch-should-stay-hidden", { exact: true })).toHaveCount(0)
+  await expect(panel.getByText("raw-signature-is-not-rendered", { exact: true })).toHaveCount(0)
+  await expect(page.getByText("Passed", { exact: true })).toHaveCount(0)
+  await page.getByRole("button", { name: "Account", exact: true }).press("Enter")
+  await page.getByRole("button", { name: "Sign out", exact: true }).press("Enter")
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible()
+  await expect(panel).toHaveCount(0)
+  expect(calls.length).toBeGreaterThan(0)
+  expect(calls.every((path) => path === `/api/v1/releases/${latestID}/deployments`)).toBe(true)
+})
+
+for (const viewer of [
+  { role: "namespace_admin", namespace: "platform", permitted: true },
+  { role: "deployment_reporter", namespace: "platform", permitted: true },
+  { role: "deployment_reporter", namespace: "restricted", permitted: false },
+  { role: "publisher", namespace: "platform", permitted: false },
+  { role: "reader", namespace: "platform", permitted: false },
+] as const) test(`deployment observations respect ${viewer.role} scope ${viewer.namespace}`, async ({ page }) => {
+  await fixture(page, { user: { actor: "fixture-scope", roles: [viewer.role], namespaces: [viewer.namespace] } })
+  let fetched = false
+  await page.route(`**/api/v1/releases/${latestID}/deployments`, (route) => {
+    fetched = true
+    return route.fulfill({ json: { deployments: [deployment] } })
+  })
+  const identity = page.waitForResponse((response) => response.url().endsWith("/api/v1/whoami"))
+  await page.goto(`/releases/${latestID}`)
+  await identity
+  await expect(page.getByRole("button", { name: "Account", exact: true })).toBeVisible()
+  const attestationRead = page.waitForResponse((response) => response.url().endsWith(`/releases/${latestID}/attestations`))
+  await page.getByRole("navigation", { name: "Release sections" }).getByRole("link", { name: "Evidence", exact: true }).press("Enter")
+  await attestationRead
+  await expect(page.getByRole("heading", { name: "Compatibility evidence" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Deployment observations" })).toHaveCount(viewer.permitted ? 1 : 0)
+  expect(fetched).toBe(viewer.permitted)
+})
+
 test("recover a rejected session, then clear privileged controls on sign out", async ({ page }) => {
   await fixture(page, { invalidSession: true })
   await page.goto("/")
@@ -536,6 +638,7 @@ test("provider schema scopes a searchable nested declaration and keeps an exact 
   await expect(page.getByLabel("Schema context")).toHaveValue("linux/amd64/terraform/1.11.4")
   await page.getByText("Projection provenance", { exact: true }).press("Enter")
   await expect(page.getByText("c".repeat(64), { exact: true })).toBeVisible()
+  await expect(page.locator(".schema-provenance dd code").filter({ hasText: "linux/amd64 · Terraform 1.11.4" })).toBeVisible()
   const search = page.getByRole("searchbox", { name: "Find a declaration or field" })
   await search.fill("authentication.access_key")
   await search.press("Enter")

@@ -171,12 +171,87 @@ and refuses omitted, mismatched, expired, failed, or skipped checks. It relies
 on independent witnesses to inspect the substantive test results and on the
 reviewer to attest that the issue export covers the relevant trackers. Preserve
 their reviewed files and logs outside the publishable candidate. The command
-emits a local decision. Publication and independently checking public
-asset digests follow the separate [release policy](../RELEASE.md).
+emits a local decision.
 
-## Test the admission tool
+## Publish the qualified release
+
+Use GitHub CLI and curl on the publisher host. The authorized release
+credential needs release write access and permission to read the public
+repository's immutability setting and Actions results. Keep that credential
+separate from verification jobs. The maintainer provides an existing
+protected tag named `v<version>` at the exact qualified commit and enables
+GitHub's immutable release setting through the repository's release process.
+Serialize publication for that tag through one operator and one durable journal. [Release policy](../RELEASE.md) · [GitHub release immutability](https://docs.github.com/en/rest/repos/repos?apiVersion=2026-03-10#check-if-immutable-releases-are-enabled-for-a-repository)
+
+Use the full commit SHA present in the local repository and supply the
+reviewed public release notes. Use an owner-only local directory for the
+journal, for example one created with `mkdir -m 700`. The current publisher
+must own that directory, which must be outside the candidate and evidence
+directories.
+
+```sh
+python3 release/release.py publish --repo Excoriate/infracairn \
+  --revision "$REVISION" --candidate "$OUT" --evidence "$EVIDENCE" \
+  --trust "$TRUST" --notes-file "$NOTES" --journal "$JOURNAL"
+```
+
+This command runs a read-only GitHub preflight by default. It qualifies a
+private copy of the exact candidate and dossier, checks the public
+repository and tag, and verifies the latest hosted push run and its
+`CI required` job for the commit. It also checks for a draft or published
+release at that tag.
+[GitHub Actions run API](https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-workflow)
+· [GitHub CLI tag verification](https://cli.github.com/manual/gh_release_create)
+
+When the release authority is ready to publish, run the same command with
+`--execute`. It creates a draft, uploads assets to the journaled numeric
+release ID, and checks each reported GitHub SHA-256 and length against the
+qualified file. Immediately before promotion it rechecks the dossier,
+public repository identity, default branch, hosted CI, immutability, tag,
+and complete draft inventory. It then verifies the immutable release
+record and independently rehashes each asset from the public download URL.
+That readback uses curl without credentials, proxies, or user configuration
+and follows only allowlisted GitHub HTTPS download hosts. The successful
+result is `published-verified`. [GitHub release assets](https://docs.github.com/en/rest/releases/assets)
+· [curl configuration and redirects](https://curl.se/docs/manpage.html)
+
+Only the candidate archives, checksum file, provenance statement, and their
+detached signatures are uploaded. The supervised dossier, raw logs, and
+credentials stay in their private locations. The release notes carry the
+revision, provenance digest and dossier digest for traceability. This path
+publishes GitHub release assets. Registry-side OCI distribution follows
+its own release procedure.
+
+### Recover from an ambiguous GitHub response
+
+Keep the original journal, candidate, dossier, notes and revision together.
+The command records each draft creation, upload and promotion before making
+the request. Run the preflight again with those exact inputs and the same
+journal to inspect provider state. A visible result with the expected
+identity and digest allows continuation with `--execute`. An effect that
+remains absent or unclear stops the command. Inspect GitHub before any
+manual resolution and keep the original journal as the decision record.
+If promotion was already attempted, the same command with
+`--verify-published` can verify an immutable public result after the
+qualification evidence window expires. Supply the original trusted
+inputs and journal. The result `published-readback-verified` confirms
+the historical artifact bytes and leaves the journal unchanged. It
+provides no authority to finish a draft or issue another remote write.
+
+Keep repository visibility, immutable-release policy, release-tag
+protection and the private journal under the single publisher's control.
+GitHub handles checks, uploads, and promotion as separate requests.
+Changes made by another actor between the final reads and the promotion
+request are outside the command's atomicity boundary.
+[GitHub CLI release request boundaries](https://cli.github.com/manual/gh_release_create)
+
+## Test the admission and publication tools
 
 Run `python3 -B -m unittest discover -s release` from the repository root.
 The suite uses disposable Git, signing and OCI fixtures. It checks that a
 complete dossier is accepted and that omitted profiles, a sibling artifact,
 insufficient formal evidence and known release-scope bugs are refused.
+The publication tests use local GitHub CLI and curl doubles and disposable
+signing keys. They exercise late CI and visibility failures, replacement
+drafts, anonymous readback, mismatched asset digests, and reconciliation
+after ambiguous remote writes.

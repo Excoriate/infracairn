@@ -39,6 +39,22 @@ Use the [storage migration guide](../docs/storage-migration.md) to move a
 running catalog's artifacts between backends. It includes a two-filesystem
 rehearsal with `INFRACAIRN_OBJECT_DIR`.
 
+The [backup and upgrade guide](../docs/backup-and-upgrade.md) covers a stopped
+single-node SQLite and filesystem registry. [Signed audit backups](../docs/audit-backup.md)
+can preserve selected audit scopes for offline review.
+
+For private HTTPS, the management CLI accepts an additional PEM trust bundle
+through `--ca-file` or `INFRACAIRN_CA_FILE`. Native Terraform and OpenTofu
+clients need the private root in the trust store used by that client.
+
+When the container terminates TLS itself, mount the certificate and key
+through `INFRACAIRN_TLS_CERT_FILE` and `INFRACAIRN_TLS_KEY_FILE`. Set
+`INFRACAIRN_PUBLIC_URL` to the canonical HTTPS origin on the certificate.
+The container healthcheck reads the port from `INFRACAIRN_LISTEN` (8080 by
+default), connects on loopback, and verifies that hostname. In direct-TLS mode
+`INFRACAIRN_HEALTH_CA_FILE` adds a private PEM bundle to the system roots.
+When an ingress terminates TLS, the registry healthcheck uses loopback HTTP.
+
 Grant `namespace_admin` with explicit namespace names to delegate policy and
 audit access for existing namespaces. An instance administrator creates
 namespaces and controls public visibility. Publishing, approval and reading
@@ -61,6 +77,18 @@ Optional startup configuration also references existing Secret entries. Use
 and `secret.githubBindingsKey` for [GitHub App publication](../docs/github-app.md).
 An isolated deployment can mount the independent material with `secret.recoveryTrustKey`
 and use local credentials. [Bundle recovery](../internal/bundle/README.md)
+
+The chart accepts `secret.artifactAttestationsKey` for
+[artifact attestation trust](../docs/artifact-attestations.md) and
+`secret.deploymentObservationsKey` for opted-in
+[deployment observation policies](../docs/deployment-observations.md).
+CI publishing can use [short-lived workload credentials](../docs/ci-publishing.md).
+
+Use `infracairn discovery` to verify the discovery response at the client
+origin and `infracairn whoami` to check the effective identity. The
+`delivery check` command reads back the selected release artifacts from the
+active store under a publisher or approver credential. Pass `--os` and
+`--arch` for a provider package.
 
 ```sh
 helm lint deploy/helm/infracairn --strict --values registry-values.yaml

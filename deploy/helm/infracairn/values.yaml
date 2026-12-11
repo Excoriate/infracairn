@@ -35,6 +35,8 @@ secret:
   githubPrivateKey: ""
   githubWebhookKey: ""
   githubBindingsKey: ""
+  artifactAttestationsKey: ""
+  deploymentObservationsKey: ""
 githubAppID: ""
 # Bump this when you rotate a mounted startup-only credential.
 configurationRevision: ""

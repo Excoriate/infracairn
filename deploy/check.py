@@ -76,6 +76,8 @@ class ProfileTests(unittest.TestCase):
             "githubPrivateKey": "app-key",
             "githubWebhookKey": "app-hook",
             "githubBindingsKey": "app-bindings",
+            "artifactAttestationsKey": "attestation-keys",
+            "deploymentObservationsKey": "deployment-policy",
         })
         rendered = self.assert_valid(values)
         for env, path, key in (
@@ -84,6 +86,8 @@ class ProfileTests(unittest.TestCase):
             ("INFRACAIRN_GITHUB_PRIVATE_KEY_FILE", "github.pem", "app-key"),
             ("INFRACAIRN_GITHUB_WEBHOOK_SECRET_FILE", "github-webhook", "app-hook"),
             ("INFRACAIRN_GITHUB_BINDINGS_FILE", "github-bindings.json", "app-bindings"),
+            ("INFRACAIRN_ATTESTATION_KEYS_FILE", "artifact-attestation-keys.json", "attestation-keys"),
+            ("INFRACAIRN_ADOPTION_POLICIES_FILE", "deployment-observation-policies.json", "deployment-policy"),
         ):
             self.assertIn(f'name: {env}\n              value: "/run/secrets/infracairn/{path}"', rendered)
             self.assertIn(f'key: "{key}"\n                path: {path}', rendered)

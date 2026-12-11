@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"io"
@@ -52,9 +54,34 @@ func newClient(opts globalOptions, getenv func(string) string) (*apiClient, *fai
 	if len(token) > 8192 || strings.IndexFunc(token, func(r rune) bool { return r < '!' || r > '~' }) >= 0 {
 		return nil, usage("The token must consist of visible ASCII characters with no whitespace.")
 	}
+	var transport http.RoundTripper
+	if opts.caPath != "" {
+		if origin.Scheme != "https" {
+			return nil, usage("Use --ca-file only with an HTTPS registry origin.")
+		}
+		data, err := readRegular(opts.caPath, 1<<20, false)
+		if err != nil {
+			return nil, usage("Read additional CA roots from a regular PEM file up to 1 MiB.")
+		}
+		roots, err := x509.SystemCertPool()
+		if err != nil || roots == nil {
+			roots = x509.NewCertPool()
+		}
+		if !roots.AppendCertsFromPEM(data) {
+			return nil, usage("The CA file must contain at least one PEM certificate.")
+		}
+		base, ok := http.DefaultTransport.(*http.Transport)
+		if !ok {
+			return nil, &failure{Code: "tls_configuration_unavailable",
+				Message: "This HTTP transport cannot load additional trust roots.", exit: ExitRemote}
+		}
+		t := base.Clone()
+		t.TLSClientConfig = &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}
+		transport = t
+	}
 	return &apiClient{
 		origin: origin,
-		http: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+		http: &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		}},
 		token: token,
@@ -275,25 +302,27 @@ func (f *failure) applyRegistryGuidance(resp *http.Response, requestPath string)
 		text   string
 	}
 	guidance := map[string]hint{
-		"artifact_verification_failed": {422, "Check the archive layout, declared sizes and digests, and the namespace signing-key policy."},
-		"content_conflict":             {409, "This coordinate already identifies different content. Inspect it and choose a new version if the bytes changed."},
-		"contract_unavailable":         {422, "One or both releases have no module contract."},
-		"evidence_required":            {422, "Verify that required evidence matches the candidate digest and remains within its validity interval."},
-		"incompatible_comparison":      {422, "Choose two releases of the same module."},
-		"invalid_evidence":             {400, "Check the profile, digests, engine, result, validity interval and allowlisted evidence fields."},
-		"invalid_namespace":            {400, "Check the namespace name and required compatibility profiles."},
-		"invalid_reason":               {400, "Supply a decision reason that meets the operation's requirements."},
-		"invalid_search":               {400, "Use a search term of at most 160 bytes."},
-		"invalid_state":                {409, "The release state cannot accept this operation. Inspect the release first."},
-		"invalid_upload":               {400, "Provide one release manifest and each referenced artifact exactly once."},
-		"mirror_sync_suppressed":       {409, "Upstream sync is disabled for this intent. Check the operator policy."},
-		"mirror_upstream_missing":      {422, "The exact version or requested platform is missing upstream."},
-		"mirror_upstream_unverified":   {422, "Check the approved origins, signed checksums, upstream identity and operator trust."},
-		"mirror_upstream_unavailable":  {503, "Upstream delivery is unavailable. Read the mirror intent before retrying."},
-		"recovery_trust_required":      {503, "Configure independently verified trust that matches the restored catalog."},
-		"recovery_lease_invalid":       {503, "Inspect recovery status and import an eligible checkpoint."},
-		"sealed_recovery":              {409, "This restored catalog accepts only a verified successor checkpoint."},
-		"upload_too_large":             {413, "The upload exceeds the configured request limit. Check the registry's upload limits."},
+		"artifact_verification_failed":      {422, "Check the archive layout, declared sizes and digests, and the namespace signing-key policy."},
+		"artifact_attestation_unverified":   {422, "Check the attestation key, subject, document format and admitted archive digest."},
+		"deployment_observation_unverified": {422, "Check the published release, exact deployment scope, signer and observation time."},
+		"content_conflict":                  {409, "This coordinate already identifies different content. Inspect it and choose a new version if the bytes changed."},
+		"contract_unavailable":              {422, "One or both releases have no module contract."},
+		"evidence_required":                 {422, "Verify that required evidence matches the candidate digest and remains within its validity interval."},
+		"incompatible_comparison":           {422, "Choose two releases of the same module."},
+		"invalid_evidence":                  {400, "Check the profile, digests, engine, result, validity interval and allowlisted evidence fields."},
+		"invalid_namespace":                 {400, "Check the namespace name and required compatibility profiles."},
+		"invalid_reason":                    {400, "Supply a decision reason that meets the operation's requirements."},
+		"invalid_search":                    {400, "Use a search term of at most 160 bytes."},
+		"invalid_state":                     {409, "The release state cannot accept this operation. Inspect the release first."},
+		"invalid_upload":                    {400, "Provide one release manifest and each referenced artifact exactly once."},
+		"mirror_sync_suppressed":            {409, "Upstream sync is disabled for this intent. Check the operator policy."},
+		"mirror_upstream_missing":           {422, "The exact version or requested platform is missing upstream."},
+		"mirror_upstream_unverified":        {422, "Check the approved origins, signed checksums, upstream identity and operator trust."},
+		"mirror_upstream_unavailable":       {503, "Upstream delivery is unavailable. Read the mirror intent before retrying."},
+		"recovery_trust_required":           {503, "Configure independently verified trust that matches the restored catalog."},
+		"recovery_lease_invalid":            {503, "Inspect recovery status and import an eligible checkpoint."},
+		"sealed_recovery":                   {409, "This restored catalog accepts only a verified successor checkpoint."},
+		"upload_too_large":                  {413, "The upload exceeds the configured request limit. Check the registry's upload limits."},
 	}
 	if g, available := guidance[code]; available && g.status == f.Status {
 		f.Code, f.Message = code, g.text

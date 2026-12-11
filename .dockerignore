@@ -11,6 +11,11 @@
 !deploy/container/
 !deploy/container/health/
 !deploy/container/health/**
+!release/
+!release/build.py
+!release/common.py
+!release/oci.py
+!release/oci_notices.py
 !web/
 !web/package.json
 !web/package-lock.json

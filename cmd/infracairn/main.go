@@ -13,6 +13,10 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if code, local := tryLocalObservationCommand(os.Args[1:], os.Stdout, os.Stderr); local {
+		stop()
+		os.Exit(code)
+	}
 	if len(os.Args) > 1 && os.Args[1] == "bundle" {
 		code := runBundle(ctx, os.Args[2:], os.Stdout, os.Stderr)
 		stop()
