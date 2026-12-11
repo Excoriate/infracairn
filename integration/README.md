@@ -18,6 +18,21 @@ make integration
 
 The equivalent direct entry point is `python3 integration/run.py build/infracairn`. The suite exits nonzero when a required binary, fixture, or product check fails. It keeps Terraform configuration and TLS trust in a temporary directory.
 
+## Check an exact OCI candidate
+
+Run the stock wire suite against the executable in a verified Linux/amd64 OCI candidate. Use the archive SHA-256 and Linux/amd64 manifest digest reported by the signed release verification. See the [release verification commands](../docs/release-artifacts.md#sign-and-verify).
+
+```sh
+python3 -B integration/oci_wire.py \
+  --oci "$OCI_TAR" \
+  --oci-sha256 "$OCI_TAR_SHA256" \
+  --manifest-digest "$LINUX_AMD64_MANIFEST_DIGEST"
+```
+
+The test selects the candidate’s exact amd64 manifest and registry executable, verifies the layer descriptors, checks the executable SHA-256 again inside the test container, and runs the same trusted HTTPS and stock-client checks. It builds the client harness without compiling a registry and starts that registry executable with Docker network mode `none`. Client preparation uses the same checksum-pinned downloads. Tests of the packaged image configuration and health probe use the [artifact consumer gate](artifacts/README.md). The source-based cold restore remains part of `make integration-linux`.
+
+Run the local refusal controls with `python3 -B -m unittest discover -s integration -p 'test_oci_wire.py'`. These exercise a substituted archive, selected manifest, layer, or executable, plus shadowed paths.
+
 ## What executes
 
 The test starts the supplied server binary on loopback with a disposable CA, real HTTPS discovery, hashed temporary credentials, and the filesystem plus SQLite deployment. The following observations are required:

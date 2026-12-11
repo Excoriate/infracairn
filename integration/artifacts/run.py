@@ -14,8 +14,10 @@ import sys
 import tarfile
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
+from inventory import file_hash, verify_inventory
 from probe import consume, require
 
 HERE = Path(__file__).resolve().parent
@@ -28,15 +30,17 @@ CONTAINER_PORT = 8080
 TARGETS = ("darwin-arm64", "linux-amd64", "linux-arm64")
 
 
+@dataclass(frozen=True)
+class ImageExpectation:
+    revision: str
+    archive: Path
+    npm_lock: dict
+
+
 def command(*args, expected=0, **kwargs):
     result = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, timeout=120, **kwargs)
     require(result.returncode == expected, f"{args[0]} {args[1]} failed with status {result.returncode}")
     return result.stdout
-
-
-def file_hash(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def fixture(root):
@@ -134,7 +138,33 @@ def docker_local():
     return ("docker", "--context", name)
 
 
-def docker_report(docker, target, image, expected_manifest, files, work, version, package=None, force_tls=False):
+def wait_healthy(docker, container):
+    for _ in range(45):
+        condition = command(*docker, "inspect", "-f", "{{.State.Health.Status}}", container).decode().strip()
+        if condition == "healthy":
+            return condition
+        time.sleep(1)
+    raise RuntimeError(f"shipped healthcheck did not become healthy ({condition})")
+
+
+def image_inventory(docker, container, target, work, image_binary, licenses, expectation):
+    inventory = work / (target + "-image-inventory")
+    helper = work / (target + "-image-helper")
+    command(*docker, "cp", container + ":/usr/share/infracairn", inventory)
+    command(*docker, "cp", container + ":/usr/local/bin/infracairn-health", helper)
+    binaries = {name: (path, json.loads(command("go", "version", "-m", "-json", path)))
+                for name, path in {"infracairn": image_binary, "infracairn-health": helper}.items()}
+    return verify_inventory(inventory, licenses, expectation.archive, binaries, expectation.npm_lock, target)
+
+
+def health_program(docker, container, ca=None):
+    env = ["--env", f"INFRACAIRN_HEALTH_CA_FILE={ca}"] if ca is not None else []
+    return subprocess.run([*docker, "exec", *env, container, "/usr/local/bin/infracairn-health"],
+                          capture_output=True, timeout=5, check=False)
+
+
+def docker_report(docker, target, image, expected_manifest, files, work, version,
+                  package=None, force_tls=False, expectation=None):
     arch = target.split("-")[1]
     sandbox = f"infracairn-artifact-{secrets.token_hex(7)}"
     tag = f"io.infracairn.artifact-check={sandbox}"
@@ -149,6 +179,8 @@ def docker_report(docker, target, image, expected_manifest, files, work, version
         app_opts.extend(["--mount", f"type=bind,source={package},target=/bundle,readonly", "--entrypoint", binary])
     for key, value in environment(CONTAINER_PORT, trust, "/fixture", web, "/var/lib/infracairn").items():
         app_opts.extend(["--env", f"{key}={value}"])
+    if force_tls and expectation:
+        app_opts.extend(["--env", "INFRACAIRN_HEALTH_CA_FILE=/fixture/tls/ca.crt"])
     require(json.loads(command(*app_opts, "--rm", image, "version"))["version"] == version,
             "containerized binary version differs")
     command(*app_opts, "--detach", "--name", sandbox, image, "serve")
@@ -160,6 +192,11 @@ def docker_report(docker, target, image, expected_manifest, files, work, version
             actual_manifest = json.loads(command(*docker, "image", "inspect", "--platform", f"linux/{arch}", image))[0]["Id"]
         require(actual_manifest == expected_manifest, "container manifest does not match the recorded OCI graph")
         require(inspection["Config"]["User"] == "65532:65532", "container lacks the shipped nonroot identity")
+        if expectation:
+            labels = inspection["Config"]["Labels"]
+            require(labels.get("org.opencontainers.image.revision") == expectation.revision
+                    and labels.get("org.opencontainers.image.version") == version,
+                    "running image revision/version labels differ from the signed candidate")
         args = [*docker, "run", "--rm", "--pull=never", "--network", f"container:{sandbox}",
                 "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only",
                 "--mount", f"type=bind,source={files},target=/fixture,readonly",
@@ -180,23 +217,28 @@ def docker_report(docker, target, image, expected_manifest, files, work, version
             receipt["binary_sha256"] = file_hash(image_binary)
             licenses = work / (target + "-image-licenses")
             command(*docker, "cp", sandbox + ":/usr/share/licenses/infracairn", licenses)
-            receipt["image_license_files"] = sorted(path.relative_to(licenses).as_posix()
-                                                     for path in licenses.rglob("*") if path.is_file())
-            if not force_tls:
-                for _ in range(45):
-                    condition = command(*docker, "inspect", "-f", "{{.State.Health.Status}}", sandbox).decode().strip()
-                    if condition == "healthy":
-                        break
-                    time.sleep(1)
-                require(condition == "healthy", f"shipped healthcheck did not become healthy ({condition})")
-                receipt["docker_healthcheck"] = condition
+            if expectation:
+                receipt["dependency_inventory"] = image_inventory(docker, sandbox, target, work, image_binary,
+                                                                   licenses, expectation)
             else:
-                check = subprocess.run([*docker, "exec", sandbox, "/usr/local/bin/infracairn-health"],
-                                       capture_output=True, timeout=5, check=False)
+                receipt["image_license_files"] = sorted(path.relative_to(licenses).as_posix()
+                                                         for path in licenses.rglob("*") if path.is_file())
+            if not force_tls:
+                receipt["docker_healthcheck"] = wait_healthy(docker, sandbox)
+            else:
+                check = health_program(docker, sandbox)
                 receipt["direct_tls_health_helper_exit"] = check.returncode
                 response = check.stderr.decode().strip()
                 if response.startswith("health probe: registry returned HTTP "):
                     receipt["direct_tls_health_helper_http"] = response.removeprefix("health probe: registry returned HTTP ")
+                if expectation:
+                    require(check.returncode == 0, "shipped health program refused trusted direct TLS")
+                    for ca in ("", "/fixture/unrelated/ca.crt"):
+                        reject = health_program(docker, sandbox, ca)
+                        require(reject.returncode == 1 and b"registry is unavailable" in reject.stderr,
+                                "shipped health program did not refuse an untrusted private CA")
+                    receipt["untrusted_ca_controls"] = ["missing-private-root", "unrelated-root"]
+                    receipt["docker_healthcheck"] = wait_healthy(docker, sandbox)
         return receipt
     finally:
         owned = command(*docker, "inspect", "-f", '{{ index .Config.Labels "io.infracairn.artifact-check" }}', sandbox)
@@ -216,6 +258,8 @@ def main():
     parser.add_argument("--trust", required=True, type=Path)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--oci-direct-tls", action="store_true", help="also observe direct TLS and its built-in health program")
+    parser.add_argument("--require-complete-oci", action="store_true",
+                        help="require exact dependency inventories and working HTTP and direct-TLS health for both variants")
     args = parser.parse_args()
     verify = candidates(args.candidate, args.trust, args.revision)
     document = json.loads((args.candidate / "provenance.json").read_text())
@@ -242,14 +286,22 @@ def main():
     # reviewer. Leave that shared cache untouched; remove only test containers.
     proven = {"revision": verify["revision"], "version": version, "oci_index_sha256": index["index_sha256"],
               "docker_host": f"linux/{docker_arch}", "archives": {}, "oci": {}}
+    npm_lock = json.loads(command("git", "-C", REPO, "show", f'{verify["revision"]}:web/package-lock.json')) \
+        if args.require_complete_oci else None
     with tempfile.TemporaryDirectory(prefix="infracairn-artifact-consumer-") as scratch:
         workspace = Path(scratch)
         files = fixture(workspace / "fixture")
+        if args.require_complete_oci:
+            unrelated = files / "unrelated"
+            issue_certificate(unrelated)
+            unrelated.chmod(0o755)
+        unpacked = {}
         for target in TARGETS:
             print(f"Checking signed archive {target}.", file=sys.stderr, flush=True)
             file = args.candidate / f"infracairn_{version}_{target}.tar.gz"
             require(file_hash(file) == expected[file.name], "archive checksum differs after verification")
             package, licenses = unpack(file, workspace / target, version, target)
+            unpacked[target] = package
             if target == "darwin-arm64":
                 receipt = native_darwin(package, files, workspace / "darwin-data", version)
                 receipt["execution"] = "native Darwin arm64"
@@ -261,12 +313,20 @@ def main():
             proven["archives"][target] = receipt
         for target, manifest in sorted(index["manifests"].items()):
             print(f"Checking recorded OCI manifest {target}.", file=sys.stderr, flush=True)
-            receipt = docker_report(docker, target, image, manifest, files, workspace, version)
+            expectation = ImageExpectation(verify["revision"], unpacked[target], npm_lock) if npm_lock else None
+            receipt = docker_report(docker, target, image, manifest, files, workspace, version, expectation=expectation)
             receipt.update({"image_tar_sha256": expected[path.name], "manifest_digest": manifest,
                             "execution": "native Linux VM" if target.endswith(docker_arch) else "emulated Linux architecture"})
             receipt["binary_matches_archive"] = receipt["binary_sha256"] == proven["archives"][target]["binary_sha256"]
+            if expectation:
+                require(receipt["binary_matches_archive"], f"{target} OCI registry executable differs from its matched archive")
+                print(f"Checking shipped direct TLS health on {target}.", file=sys.stderr, flush=True)
+                direct = workspace / (target + "-direct-tls")
+                direct.mkdir()
+                receipt["direct_tls"] = docker_report(docker, target, image, manifest, files, direct, version,
+                                                       force_tls=True, expectation=expectation)
             proven["oci"][target] = receipt
-        if args.oci_direct_tls:
+        if args.oci_direct_tls and not args.require_complete_oci:
             target = f"linux-{docker_arch}"
             print(f"Checking built-in health over direct image TLS on {target}.", file=sys.stderr, flush=True)
             direct = workspace / "direct-tls"

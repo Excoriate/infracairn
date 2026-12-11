@@ -153,3 +153,124 @@ This procedure covers one stopped SQLite/filesystem node. Live cloud identity,
 replica-coordinated backups, PostgreSQL recovery, and rollback after new writes
 require separate operator procedures and release evidence.
 [Release policy](../RELEASE.md)
+
+## Ordinary PostgreSQL and filesystem backup
+
+Use this profile for a dedicated PostgreSQL catalog and a filesystem object
+store when all registry writers can be stopped. It preserves the ordinary
+database with its releases, policy decisions, revocations and audit rows.
+It copies only referenced objects, including historic release objects and
+the storage readiness sentinel. S3 and Azure Blob backups and live workload
+identities require their own recovery rehearsals.
+
+### Prepare and capture
+
+1. Stop every registry instance, worker and operator tool that can write to
+   the catalog or object store. Wait for in-flight work to finish and pause
+   direct object maintenance. Keep the pause through capture. Finish any
+   storage migration first. The tool checks for a bound ordinary catalog
+   without a persisted migration fence.
+2. Keep the original HTTPS origin, trust roots, credential and provider
+   verification files, capability signing key and TLS bindings as described
+   above. Record their versions through your secret store. The backup contains
+   catalog and artifact bytes. Provision the bindings separately on the
+   isolated receiver.
+3. Put the source PostgreSQL URL in an owner-only file and retain it outside
+   the backup. The tool accepts one TCP `postgresql://` or `postgres://` URL
+   with an explicit database, login, password and `sslmode`. Use a trusted
+   server certificate via `sslmode=verify-full` and, when needed, an absolute
+   `sslrootcert` path. Use Python 3.11 or later and PostgreSQL client tools
+   compatible with the source server. The helper supplies authentication to
+   libpq through a private temporary password file. [PostgreSQL connection parameters](https://www.postgresql.org/docs/18/libpq-connect.html#LIBPQ-PARAMKEYWORDS) · [Password file](https://www.postgresql.org/docs/18/libpq-pgpass.html)
+4. Provision a separate empty planning database with its own non-superuser
+   owner and owner-only URL file. The tool can initialize catalog schema in
+   this disposable database without opening the source through a different
+   registry version. Retain the planning database offline through capture
+   and remove it through your normal database procedure afterward. Each
+   capture attempt requires a fresh planning database.
+5. Choose a new backup directory outside the canonical source object
+   directory. Use the `INFRACAIRN_OBJECT_DIR` from the deployment, or its
+   default `<data-dir>/objects` when no override is set.
+
+```sh
+umask 077
+python3 -B integration/backup/postgres_snapshot.py capture --quiesced \
+  --registry-binary "$REGISTRY_BINARY" --database-url-file "$SOURCE_DB_URL_FILE" \
+  --planning-database-url-file "$PLAN_DB_URL_FILE" \
+  --object-dir "$OBJECT_DIR" --bindings "$BINDINGS" --output "$BACKUP"
+```
+
+`pg_dump` takes a consistent custom-format database snapshot from the stopped
+source. InfraCairn loads that dump into the planning database, derives the
+inventory, and checks that the snapshot generation and inventory remain
+unchanged through exact object copy. The pause provides consistency across
+the source database and filesystem. The resulting
+directory contains `catalog.pgdump`, `objects/`, and `manifest.json`. Record
+`manifest_sha256` through an independently protected backup record. Protect
+the backup and that record with your existing storage and retention controls.
+[PostgreSQL pg_dump](https://www.postgresql.org/docs/18/app-pgdump.html)
+
+### Verify and restore while isolated
+
+```sh
+python3 -B integration/backup/postgres_snapshot.py verify --backup "$BACKUP" \
+  --manifest-sha256 "$MANIFEST_SHA256" --bindings "$BINDINGS"
+```
+
+Verify the pin, origin, catalog digest and complete object inventory before
+restoring. Provision a fresh, empty PostgreSQL database with a dedicated
+non-superuser owner and no application traffic. Use the database layout from
+an ordinary, dedicated catalog. The restore provisions schema objects under
+the target owner, so configure its connection privileges independently. Use
+an owner-only file for the target URL. Restore only a dump from a trusted
+source. PostgreSQL dump files can define executable database objects.
+[PostgreSQL pg_restore](https://www.postgresql.org/docs/18/app-pgrestore.html)
+
+On the isolated receiver, use the same canonical absolute object path as the
+source, with that directory absent before restore. Use the recorded bindings
+and original HTTPS origin. Retain the source deployment for rollback.
+
+```sh
+python3 -B integration/backup/postgres_snapshot.py restore \
+  --registry-binary "$REGISTRY_BINARY" --database-url-file "$TARGET_DB_URL_FILE" \
+  --object-dir "$OBJECT_DIR" --bindings "$BINDINGS" --backup "$BACKUP" \
+  --manifest-sha256 "$MANIFEST_SHA256"
+```
+
+The helper stages and verifies the files, runs `pg_restore` in one
+transaction, and checks the restored catalog's generation and object
+references against the pinned manifest. An incomplete backup fails before
+any database restore. If a check fails after the database transaction has
+committed, keep the target isolated and inspect or reprovision the new
+database before retrying. The helper never drops or replaces a database.
+
+Start the isolated registry with `INFRACAIRN_DATABASE=postgres`,
+`INFRACAIRN_DATABASE_URL_FILE` pointing to the target URL file,
+`INFRACAIRN_STORAGE=filesystem`, the recorded object path and original
+identity settings. Verify HTTPS readiness and discovery. Check an active
+module's exact archive bytes, the denial of an older revoked capability,
+namespace isolation and preserved audit history. Run cold Terraform and
+OpenTofu installs appropriate to the deployment before switching traffic.
+Keep writers paused until the smoke checks pass. To roll back before new
+writes, return traffic to the retained source and repeat the same checks.
+
+### Rehearse on a disposable cluster
+
+Use a local Docker Engine, OpenSSL and a built registry binary. Preload the
+PostgreSQL image pinned to the rehearsal.
+
+```sh
+docker pull docker.io/library/postgres@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+python3 -B integration/backup/postgres_rehearse.py --registry-binary "$REGISTRY_BINARY"
+```
+
+The runner creates a temporary cluster on loopback with separate restricted
+database owners, starts the registry over trusted fixture HTTPS, and runs its
+packaged `pg_dump` and `pg_restore` tools. It checks continued active and
+revoked behavior, identical audit history, scoped denial, and a new authorized
+write on the restored target. The negative controls withhold a referenced
+source artifact, remove an object from a backup copy, truncate a database
+dump, and try planning and restoration against the populated source
+database. This local rehearsal exercises native registry HTTPS requests and
+exact archive retrieval. It leaves no database or fixture credentials behind.
+[PostgreSQL 18.7 rehearsal receipt](../integration/backup/postgres-observed.json)

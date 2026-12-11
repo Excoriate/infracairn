@@ -38,8 +38,15 @@ jobs:
         run: ./node_modules/.bin/playwright install --with-deps chromium
       - run: make web-test
       - run: make web-live-test
+      - run: make demo-check
       - run: make agent-check
-      - run: python3 -B -m unittest discover -s release
+      - name: Check release and recovery tools
+        run: |
+          python3 -B -m unittest discover -s demo
+          python3 -B -m unittest discover -s release
+          python3 -B -m unittest discover -s integration/artifacts
+          python3 -B -m unittest discover -s integration/backup
+          python3 -B -m unittest discover -s integration -p 'test_oci_wire.py'
 
   integration:
     name: Stock CLI integration

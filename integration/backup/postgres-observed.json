@@ -1,0 +1,35 @@
+{
+  "backup": {
+    "catalog_generation": "e6e2c18a88c15ff960bb421bbb12b5caba17067e282aeb2714ef86189bc01445",
+    "catalog_sha256": "64d3599a85ee4cb05b34926f7acd90c14bb901d63e29dbc9c38b4d934426061a",
+    "manifest_sha256": "a0d1632bfc73be828a5f0cce22c9227298ebb669307ff81da3e69259cc82821a",
+    "objects": 3
+  },
+  "negative_controls": {
+    "missing_backup_artifact_left_target_empty": true,
+    "missing_source_artifact_refused_capture": true,
+    "populated_database_refused": true,
+    "populated_planning_database_refused": true,
+    "truncated_database_dump_left_target_empty": true,
+    "unreferenced_object_excluded": true
+  },
+  "observed_at": "2026-12-11T10:40:24+00:00",
+  "postgresql": {
+    "image_id": "sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58",
+    "separate_non_superuser_database_owners": true,
+    "version": "18.7"
+  },
+  "profile": "ordinary-postgresql-filesystem-disposable-loopback",
+  "registry": {
+    "active_archive_sha256": "e628f0bfaaaa17c160de5680da6f158a380f3852dff3487088f3132b3dfb7e57",
+    "audit_events": 6,
+    "audit_sha256": "82ac35b4ba30ceed8ca3339fad314ce0e32dd56956c545a58d4d0741ce181348",
+    "authorized_post_restore_stage": true,
+    "retained_capability_redeemed_exact_bytes": true,
+    "revoked_archive_sha256": "f6921262b9e539d04e945ef8b82315e8ebfd20e0b5180242f57b3aaa92fb5f0b",
+    "revoked_id_and_prior_capability_denied": true,
+    "unrelated_namespace_denied": true
+  },
+  "registry_binary_sha256": "e1cbe9ee7f9e8151323fba3d2b01ed5a72f95c09d18ef278a2cf81e55358bb1a",
+  "status": "passed"
+}

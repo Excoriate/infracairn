@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
 from pathlib import Path
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import tempfile
@@ -102,9 +104,13 @@ def private_file(path: Path, data: str) -> None:
         file.write(data)
 
 
-def choose_port() -> int:
+def choose_port(requested: int) -> int:
     with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(("127.0.0.1", requested))
+        except OSError as error:
+            raise RuntimeError(f"Could not open demo port {requested}: {error}") from error
         return sock.getsockname()[1]
 
 
@@ -194,15 +200,17 @@ def seed(cli, temporary: Path) -> dict[str, str]:
     return releases
 
 
-def ready(url: str, server: subprocess.Popen) -> None:
+def ready(url: str, server: subprocess.Popen, log_path: Path) -> None:
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline and server.poll() is None:
         try:
-            with NO_PROXY.open(url + "/readyz", timeout=1) as response:
-                if response.status == 200 and json.load(response)["status"] == "ready":
-                    return
+            if b'msg="registry listening"' in log_path.read_bytes():
+                with NO_PROXY.open(url + "/readyz", timeout=1) as response:
+                    if response.status == 200 and json.load(response)["status"] == "ready":
+                        return
         except (OSError, KeyError, ValueError):
-            time.sleep(0.1)
+            pass
+        time.sleep(0.1)
     raise RuntimeError("The disposable registry did not become ready.")
 
 
@@ -237,12 +245,59 @@ def assert_launch(url: str, releases: dict[str, str]) -> None:
         raise RuntimeError("The native archive no longer matches the promoted release.")
 
 
+def interrupt_demo(signum: int, _frame) -> None:
+    if signum == signal.SIGINT:
+        raise KeyboardInterrupt
+    raise SystemExit(128 + signum)
+
+
+@contextmanager
+def registry_process(command, *, cwd, env, logs):
+    pending = None
+    deferring = True
+
+    def stop(signum, frame):
+        nonlocal pending
+        if deferring:
+            if pending is None:
+                pending = signum
+        else:
+            interrupt_demo(signum, frame)
+
+    handlers = {signum: signal.getsignal(signum) for signum in (signal.SIGINT, signal.SIGTERM)}
+    server = None
+    try:
+        # A signal can arrive after the child starts but before Popen returns it.
+        for signum in handlers:
+            signal.signal(signum, stop)
+        server = subprocess.Popen(command, cwd=cwd, env=env, stdout=logs, stderr=logs)
+        deferring = False
+        if pending is not None:
+            interrupt_demo(pending, None)
+        yield server
+    finally:
+        deferring = True
+        try:
+            if server is not None and server.poll() is None:
+                server.terminate()
+                try:
+                    server.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait(timeout=5)
+        finally:
+            for signum, handler in handlers.items():
+                signal.signal(signum, handler)
+    if pending is not None:
+        interrupt_demo(pending, None)
+
+
 def launch(args) -> None:
     binary = args.binary.resolve(strict=True)
     web = args.web.resolve(strict=True)
     if not (web / "index.html").is_file():
         raise RuntimeError("Build the web application first with make build.")
-    port = args.port or choose_port()
+    port = choose_port(args.port)
     url = f"http://127.0.0.1:{port}"
     with tempfile.TemporaryDirectory(prefix="infracairn-demo-") as directory:
         temporary = Path(directory)
@@ -270,8 +325,9 @@ def launch(args) -> None:
         env = {key: value for key, value in os.environ.items() if not key.startswith("INFRACAIRN_")}
         env["INFRACAIRN_CREDENTIALS_FILE"] = str(credentials_file)
         env["NO_PROXY"] = env["no_proxy"] = "127.0.0.1"
-        with (temporary / "server.log").open("w+", encoding="utf-8") as logs:
-            server = subprocess.Popen(
+        log_path = temporary / "server.log"
+        with log_path.open("w", encoding="utf-8") as logs:
+            with registry_process(
                 [
                     str(binary), "serve",
                     "--listen", f"127.0.0.1:{port}",
@@ -282,17 +338,16 @@ def launch(args) -> None:
                 ],
                 cwd=temporary,
                 env=env,
-                stdout=logs,
-                stderr=logs,
-            )
-            try:
-                ready(url, server)
+                logs=logs,
+            ) as server:
+                ready(url, server, log_path)
 
-                def cli(*command):
+                def cli(*command, anonymous=False):
+                    credential = [] if anonymous else ["--token-file", str(token_file)]
                     result = subprocess.run(
                         [
                             str(binary), "--url", url,
-                            "--allow-http-loopback", "--token-file", str(token_file),
+                            "--allow-http-loopback", *credential,
                             *map(str, command),
                         ],
                         cwd=temporary,
@@ -308,6 +363,17 @@ def launch(args) -> None:
 
                 releases = seed(cli, temporary)
                 assert_launch(url, releases)
+                if args.check:
+                    history = cli("versions", "--kind", "module", "--namespace", "atlas",
+                                  "--name", "network", "--system", "aws", anonymous=True)
+                    actual = {item["manifest"]["version"]: item["id"] for item in history["releases"]}
+                    for version in ("1.3.2", "1.4.0"):
+                        if actual.get(version) != releases[f"atlas/network@{version}"]:
+                            raise RuntimeError(f"The public CLI returned the wrong release for {version}.")
+                    result = cli("compare", actual["1.3.2"], actual["1.4.0"], anonymous=True)
+                    if not any(change["subject"] == "var.subnet.routing_domain" and change["severity"] == "breaking"
+                               for change in result["changes"]):
+                        raise RuntimeError("The public CLI did not report the documented module contract change.")
                 if args.capture:
                     env["INFRACAIRN_DEMO_URL"] = url
                     env["INFRACAIRN_DEMO_RELEASES"] = json.dumps(releases)
@@ -326,14 +392,6 @@ def launch(args) -> None:
                     code = server.wait()
                     if code != 0:
                         raise RuntimeError(f"The disposable registry exited with status {code}.")
-            finally:
-                if server.poll() is None:
-                    server.terminate()
-                    try:
-                        server.wait(timeout=10)
-                    except subprocess.TimeoutExpired:
-                        server.kill()
-                        server.wait(timeout=5)
 
 
 def main() -> None:
@@ -347,6 +405,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.port < 0 or args.port > 65535:
         parser.error("--port must be between 0 and 65535")
+    signal.signal(signal.SIGTERM, interrupt_demo)
     try:
         launch(args)
     except KeyboardInterrupt:

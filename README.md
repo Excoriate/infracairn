@@ -4,7 +4,7 @@
 
 **InfraCairn is a self-hosted registry for Terraform and OpenTofu.** Find the exact module or provider release, inspect its contract, and see what the evidence says about adopting it in your stack.
 
-[Run it locally](#run-it-locally) · [Self-host](deploy/README.md) · [Agent skill](skills/infracairn/SKILL.md) · [Contribute](CONTRIBUTING.md)
+[Run it locally](#run-it-locally) · [CLI and agents](#use-the-cli-and-agent-skill) · [Self-host](deploy/README.md) · [Contribute](CONTRIBUTING.md)
 
 ## A release review
 
@@ -29,13 +29,26 @@ make demo DEMO_PORT=8085
 
 Open [the local registry](http://127.0.0.1:8085). The demo publishes six fixture releases into a temporary catalog, then serves them on loopback. Open `atlas/network/aws` and switch to **Compare** to inspect the newly required `subnet.routing_domain` field. Stop the demo with Ctrl-C to remove its temporary data.
 
-The same catalog is available to the CLI.
+## Use the CLI and agent skill
+
+With the demo running, resolve the versions for the same module.
 
 ```sh
-build/infracairn --url http://127.0.0.1:8085 --allow-http-loopback search network
+env -u INFRACAIRN_TOKEN -u INFRACAIRN_CA_FILE \
+  build/infracairn --url http://127.0.0.1:8085 --allow-http-loopback \
+  versions --kind module --namespace atlas --name network --system aws
 ```
 
-The command returns one JSON value with the packages the current identity can see. Use the [shipped agent skill](skills/infracairn/SKILL.md) for a contract review across two exact release IDs, or run `build/infracairn help` for the CLI contract and exit codes.
+The CLI returns visible versions and release IDs as JSON. Use those IDs with
+`compare` or ask an agent with the shipped skill to resolve and compare them.
+
+> In the local InfraCairn demo at `http://127.0.0.1:8085`, compare
+> `atlas/network/aws` from `1.3.2` to `1.4.0`. Which callers need to change, and
+> what evidence covers their upgrade? Use anonymous reads.
+
+The skill guides the agent through the same CLI used by developers and CI. It
+keeps interface changes, observed consumer results, and approval separate. It
+also explains how to verify an authorized write after a lost response. [Shipped agent skill](skills/infracairn/SKILL.md) · [CLI operations](skills/infracairn/references/cli-operations.md)
 
 ![InfraCairn catalog showing its searchable list of module and provider packages](docs/media/catalog.png)
 
@@ -52,7 +65,9 @@ from tags, [mirror intents](docs/mirror-sync.md) to prewarm exact upstream
 provider packages, or [signed recovery bundles](internal/bundle/README.md)
 to carry an install set into a disconnected network. The
 [storage migration guide](docs/storage-migration.md) covers verifying each
-digest and fencing publication during cutover.
+digest and fencing publication during cutover. The
+[backup and upgrade guide](docs/backup-and-upgrade.md) covers restoring the
+catalog and its referenced artifacts together.
 
 InfraCairn is in development. The [release policy](RELEASE.md) defines the stable qualification gates. The [formal verification guide](verification/README.md) records bounded laws and the corresponding runtime checks. [Product requirements](.ai/PRD.md) and [research](.ai/research/00-start-here.md) cover the full product scope.
 

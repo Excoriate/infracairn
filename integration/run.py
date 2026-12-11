@@ -4,6 +4,7 @@
 import argparse
 import contextlib
 import copy
+import hashlib
 import http.client
 import json
 import os
@@ -596,10 +597,16 @@ def suite(directory: Path, binary: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path, help="path to the built InfraCairn binary")
+    parser.add_argument("--expected-binary-sha256", help="bind the executable under test to verified artifact bytes")
     args = parser.parse_args()
     binary = args.binary.resolve()
     try:
         require(binary.is_file() and os.access(binary, os.X_OK), "build the executable before running this suite")
+        if args.expected_binary_sha256 is not None:
+            with binary.open("rb") as stream:
+                hash_value = hashlib.file_digest(stream, "sha256").hexdigest()
+            require(hash_value == args.expected_binary_sha256, "registry executable differs from the verified artifact")
+            print(f"PASS registry executable SHA-256 {hash_value}", flush=True)
         for tool in ("openssl", "gpg", "gpgconf"):
             require(shutil.which(tool), f"required fixture tool is missing: {tool}")
         # A short scoped directory also accommodates GnuPG's Unix socket path.
