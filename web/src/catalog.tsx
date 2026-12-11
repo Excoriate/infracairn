@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from "react"
 import { useResource } from "./api"
 import { Loading, Message, RequestFailure } from "./components"
-import { addressKey, can, coordinate, kindLabel, releaseURL, versionQuery } from "./model"
+import { addressKey, can, coordinate, kindLabel, previousPublishedRelease, releaseURL, versionQuery } from "./model"
 import type { Identity, Kind, Package, Release } from "./model"
 import { Link, useNavigation } from "./navigation"
 
 function ReleaseTrail({ entry }: { entry: Package }) {
-  const state = useResource<{ releases: Release[] }>(versionQuery(entry.address))
-  const previous = state.data?.releases.find((item) => item.id !== entry.latest.id && item.state === "active")
+  const state = useResource<{ releases: Release[] }>(entry.address.kind === "module" ? versionQuery(entry.address) : undefined)
+  const previous = previousPublishedRelease(state.data?.releases ?? [], entry.latest.id)
+  const release = releaseURL(entry.latest.id)
+  const row = `package-${entry.latest.id}`
   return <aside className="trail" aria-labelledby="trail-name">
-    <div className="trail__top"><span id="trail-name">Release trail</span><code>{coordinate(entry.address)}</code></div>
+    <div className="trail__top"><h2 id="trail-name">Release trail</h2><code>{coordinate(entry.address)}</code></div>
     <div className="trail__route">
-      <Link href={releaseURL(entry.latest.id)} result={`package-${entry.latest.id}`} className="trail__stop trail__stop--active">
-        <span className="trail__marker" aria-hidden="true" /><span><small>Current release</small><code>{entry.latest.version}</code></span>
-      </Link>
-      {previous && <Link href={`${releaseURL(entry.latest.id)}?tab=compare&before=${encodeURIComponent(previous.id)}`} result={`package-${entry.latest.id}`} className="trail__stop">
-        <span className="trail__marker" aria-hidden="true" /><span><small>Compare with</small><code>{previous.manifest.version}</code></span>
+      {previous && <Link href={`${release}?tab=compare&before=${encodeURIComponent(previous.id)}`} result={row} className="trail__stop">
+        <small>Compare from</small><code>{previous.manifest.version}</code>
       </Link>}
+      <Link href={release} result={row} className="trail__stop trail__stop--active">
+        <small>Current release</small><code>{entry.latest.version}</code>
+      </Link>
     </div>
   </aside>
 }
@@ -74,7 +76,7 @@ export function Catalog({ identity }: { identity?: Identity }) {
     <section className={`catalog-hero${matches[0] ? " has-trail" : ""}`} aria-labelledby="catalog-title">
       <div className="catalog-hero__content">
         <h1 id="catalog-title">Registry catalog</h1>
-        <p>Find an exact release. See what changes before you install.</p>
+        <p>Find an exact release. Review what changed before you install.</p>
         <form className="search" role="search" onSubmit={(event) => {
           event.preventDefault()
           search(term, kind)
@@ -89,7 +91,10 @@ export function Catalog({ identity }: { identity?: Identity }) {
     </section>
     <section aria-labelledby="package-index" className="catalog-index">
       <div className="catalog-index__head">
-        <h2 id="package-index">Packages</h2>
+        <div>
+          <h2 id="package-index">Packages</h2>
+          {!state.error && !state.pending && matches.length > 0 && <p className="catalog-count" role="status">{matches.length} {matches.length === 1 ? "package shown" : "packages shown"}</p>}
+        </div>
         <div className="catalog-filters">
           {foundNamespaces.length > 1 || namespace ? <label className="namespace-filter"><span className="sr-only">Filter by namespace</span><select value={namespace} onChange={(event) => search(query, kind, event.target.value)}>
             <option value="">All namespaces</option>{!selectedNamespaceAvailable && <option value={namespace}>Current filter</option>}{foundNamespaces.map((value) => <option key={value}>{value}</option>)}
@@ -113,14 +118,17 @@ export function Catalog({ identity }: { identity?: Identity }) {
         <ul className="package-index__list" aria-label="Packages">
           {matches.map((entry) => {
             const id = `package-${entry.latest.id}`
+            const name = coordinate(entry.address)
+            const title = entry.latest.title === name ? undefined : entry.latest.title
             return <li key={addressKey(entry.address)}>
               <Link id={id} result={id} href={releaseURL(entry.latest.id)} className="package-row">
                 <span className="package-row__main">
-                  <strong className="coordinate">{coordinate(entry.address)}</strong>
+                  {title && <strong>{title}</strong>}
+                  <code className="package-row__coordinate">{name}</code>
                   {entry.latest.summary && <span className="package-row__summary">{entry.latest.summary}</span>}
                   {entry.address.origin && <span className="quiet-label">{entry.address.origin}</span>}
                 </span>
-                <span className="package-row__kind">{kindLabel(entry.address.kind)}{!entry.public && <small>Private</small>}</span>
+                <span className="package-row__kind"><span>{kindLabel(entry.address.kind)}</span>{!entry.public && <small>Private</small>}</span>
                 <code className="package-row__version">{entry.latest.version}</code>
                 <span className="package-row__arrow" aria-hidden="true">↗</span>
               </Link>
@@ -128,7 +136,6 @@ export function Catalog({ identity }: { identity?: Identity }) {
           })}
         </ul>
       </div>}
-      {!state.error && !state.pending && matches.length > 0 && <p className="catalog-count" role="status">{matches.length} {matches.length === 1 ? "package shown" : "packages shown"}</p>}
     </section>
   </>
 }

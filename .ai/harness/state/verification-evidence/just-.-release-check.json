@@ -1,0 +1,44 @@
+{
+  "command_sha256": "sha256:79824a3ffaa6dfd165c575fb8ea3996b243c7856d561b90c7d03943396880b36",
+  "exercised_at": "2026-12-11T11:19:41Z",
+  "isolation": {
+    "disposable_copy": true,
+    "isolated_home": true,
+    "network": "disabled",
+    "project_path": "/private/tmp/infracairn-harness-validation.FPg2SRQq",
+    "sandbox": "/usr/bin/sandbox-exec",
+    "working_directory": "."
+  },
+  "negative": {
+    "argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "__verification_surface_impossible__"
+    ],
+    "exit_code": 1,
+    "raw_sha256": "sha256:0823fcaf591a432a7b8634b9599933de5b1d9097215dd94f9d867cc79d43fafd",
+    "stderr_base64": "ZXJyb3I6IGp1c3RmaWxlIGRvZXMgbm90IGNvbnRhaW4gcmVjaXBlIGBfX3ZlcmlmaWNhdGlvbl9zdXJmYWNlX2ltcG9zc2libGVfX2AK",
+    "stdout_base64": "",
+    "tests_run": 0
+  },
+  "positive": {
+    "argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "release-check"
+    ],
+    "exit_code": 0,
+    "raw_sha256": "sha256:e587a0f10634153926b87178e976ecacff11745409f105f8b10633193c13894a",
+    "stderr_base64": "cHl0aG9uMyAtQiAtbSB1bml0dGVzdCBkaXNjb3ZlciAtcyBkZW1vCi4KLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQpSYW4gMSB0ZXN0IGluIDAuMDA5cwoKT0sKcHl0aG9uMyAtQiAtbSB1bml0dGVzdCBkaXNjb3ZlciAtcyByZWxlYXNlCi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLgotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tClJhbiAzOSB0ZXN0cyBpbiAxMzQuNzkzcwoKT0sKcHl0aG9uMyAtQiAtbSB1bml0dGVzdCBkaXNjb3ZlciAtcyBpbnRlZ3JhdGlvbi9hcnRpZmFjdHMKLi4uLgotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tClJhbiA0IHRlc3RzIGluIDAuMDI2cwoKT0sKcHl0aG9uMyAtQiAtbSB1bml0dGVzdCBkaXNjb3ZlciAtcyBpbnRlZ3JhdGlvbi9iYWNrdXAKLgotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tClJhbiAxIHRlc3QgaW4gMC4wMjFzCgpPSwpweXRob24zIC1CIC1tIHVuaXR0ZXN0IGRpc2NvdmVyIC1zIGludGVncmF0aW9uIC1wICd0ZXN0X29jaV93aXJlLnB5JwouLi4uLgotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tClJhbiA1IHRlc3RzIGluIDAuMTAwcwoKT0sK",
+    "stdout_base64": "",
+    "tests_run": 50
+  },
+  "producer": "verification-exercise.py",
+  "producer_sha256": "sha256:b551d95741ba6abc62a15be1cb4d8237d8a70a363ffedc537ba5acbfcd983dc0",
+  "project_fingerprint": "sha256:6ad4ee11a824a5a4a5830255f8ebafe0a177f89b62806cb1f633bf23f769a83e",
+  "route_id": "just-.-release-check",
+  "schema": "verification-exercise/v1",
+  "tool_sha256": "sha256:ede4c3c436a040a17b911af87a3654135f9180111377327c123bb559b0f9dbc0"
+}

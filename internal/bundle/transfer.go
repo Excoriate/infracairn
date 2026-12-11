@@ -339,8 +339,8 @@ func (s inspectionSpool) compare(ctx context.Context, object object) error {
 
 func (s inspectionSpool) close() {
 	if s.file != nil {
-		s.file.Close()
-		os.Remove(s.file.Name())
+		_ = s.file.Close()
+		_ = os.Remove(s.file.Name())
 	}
 }
 

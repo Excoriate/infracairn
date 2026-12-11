@@ -1,2 +1,4 @@
 # The imported research retains its original Markdown hard breaks.
 .ai/research/06-project-name.md whitespace=-blank-at-eol
+# The harness generator validates this file byte for byte, including its empty shard section.
+.ai/harness/context/verification-surface.md whitespace=-blank-at-eof

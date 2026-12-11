@@ -102,7 +102,7 @@ func (f *filesystem) open(ctx context.Context, key string) (io.ReadCloser, error
 	}
 	opened, err := file.Stat()
 	if err != nil || !os.SameFile(info, opened) {
-		file.Close()
+		_ = file.Close()
 		if err != nil {
 			return nil, err
 		}

@@ -137,6 +137,26 @@ test("catalog breadcrumb restores the originating result after other release tab
   await expect(row).toBeFocused()
 })
 
+test("the release trail only compares modules and links two exact versions", async ({ page }) => {
+  await fixture(page)
+  await page.goto("/?kind=module&q=network")
+  const trail = page.getByRole("complementary", { name: "Release trail" })
+  const link = trail.getByRole("link", { name: "Compare from 2.2.0" })
+  await expect(link).toHaveAttribute("href", `/releases/${latestID}?tab=compare&before=${firstID}`)
+  await link.press("Enter")
+  await expect(page.getByLabel("Baseline", { exact: true })).toHaveValue(firstID)
+
+  const providerHistory: string[] = []
+  page.on("request", (request) => {
+    const url = new URL(request.url())
+    if (url.pathname === "/api/v1/releases" && url.searchParams.get("kind") === "provider") providerHistory.push(url.href)
+  })
+  await page.goto("/?kind=provider")
+  await expect(trail.getByRole("link", { name: "Current release 1.0.0" })).toBeVisible()
+  await expect(trail.getByRole("link", { name: /Compare from/ })).toHaveCount(0)
+  expect(providerHistory).toEqual([])
+})
+
 test("compare fixes a shareable baseline and does not silently reverse the direction", async ({ page }) => {
   const calls: string[] = []
   await fixture(page, { comparisons: calls })

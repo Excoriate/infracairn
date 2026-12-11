@@ -100,8 +100,7 @@ func server(ctx context.Context, binary, data string, client *http.Client) (stri
 	command.Stdout, command.Stderr = logs, logs
 	if err := command.Start(); err != nil {
 		cancel()
-		logs.Close()
-		return "", nil, err
+		return "", nil, errors.Join(err, logs.Close())
 	}
 	exited := make(chan struct{})
 	go func() {
@@ -111,7 +110,7 @@ func server(ctx context.Context, binary, data string, client *http.Client) (stri
 	stop := func() {
 		cancel()
 		<-exited
-		logs.Close()
+		_ = logs.Close()
 	}
 	deadline := time.After(20 * time.Second)
 	poll := time.NewTicker(50 * time.Millisecond)

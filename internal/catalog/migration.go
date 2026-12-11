@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 
@@ -321,12 +322,13 @@ func (d *DB) switchMigrationStore(ctx context.Context, fenceID string, plan migr
 
 func readMigrationInventory(ctx context.Context, tx *sql.Tx, probe *migrate.Object) (migrate.Inventory, error) {
 	hash := sha256.New()
-	fmt.Fprint(hash, "infracairn-catalog-migration-generation-v1\x00ledger\x00")
+	// Writes to hash.Hash cannot fail.
+	_, _ = io.WriteString(hash, "infracairn-catalog-migration-generation-v1\x00ledger\x00")
 	encoder := json.NewEncoder(hash)
 	if err := hashMigrationLedger(ctx, tx, encoder); err != nil {
 		return migrate.Inventory{}, err
 	}
-	fmt.Fprint(hash, "\x00releases\x00")
+	_, _ = io.WriteString(hash, "\x00releases\x00")
 	objects := make(map[string]int64)
 	if err := collectMigrationReleases(ctx, tx, encoder, objects); err != nil {
 		return migrate.Inventory{}, err

@@ -3,7 +3,7 @@
 Run the public registry workflows in Chromium, Firefox, and WebKit from the repository root. The runner starts a disposable loopback registry and publishes the demo releases before launching the tests.
 
 ```sh
-make build
+just build
 export PLAYWRIGHT_BROWSERS_PATH="$(mktemp -d)"
 web/node_modules/.bin/playwright install --only-shell chromium firefox webkit
 python3 web/tests/serve-live.py --browser all
@@ -13,7 +13,7 @@ This procedure downloads all three Playwright browsers into one writable directo
 
 To isolate a failure, change `all` to `chromium`, `firefox`, or `webkit`. The existing Chromium-only invocation also accepts `CHROME_PATH` for an installed Chrome. When all engines are selected, the runner uses Playwright’s pinned binaries.
 
-Run the mock-backed browser suite with `make web-test` or `npm --prefix web test`. Each fixture run starts its own Vite app on an OS-assigned loopback port and prints its URL. Pass Playwright options after `--`, for example `npm --prefix web test -- --grep 'provider schema'`.
+Run the mock-backed browser suite with `just web-test`. Each fixture run starts its own Vite app on an OS-assigned loopback port and prints its URL. To pass options to Playwright, use `just -- web-test --grep 'provider schema'`.
 
 Each invocation writes to its own directory under `web/test-results`. Public test failures link to the retained trace. To rerun failures from a particular invocation, pass its `.last-run.json` to Playwright with `--last-failed-file` and `--last-failed`. The authenticated suite keeps tracing off to protect its disposable credential. [Playwright test options](https://playwright.dev/docs/test-cli)
 

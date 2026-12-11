@@ -14,6 +14,7 @@
   "partial-restore": "15a48339a3801abec70081cdebd6717a6807797d3eaa3933eb443e805daae94d",
   "preview-grant-for-wrong-digest": "db457e553973f19af1b57a7dcfed41ae685fea52291a269693585f301090fab7",
   "promotion-disabled": "c4a1641369914b013a11f1d66697891782687886184a131fac2976b19995e642",
+  "promotion-uses-receipt-epoch": "6d90851dbfe88601f6f3e91abc99e94ab7db3c25db0fed1b80a5dedb6f4195e5",
   "recovery-disabled": "96c7ebd98a09594ab784700d26f262730055f428e572f223b825f7a16c63b02a",
   "redeem-after-pin-changed": "72134bd0f7352e053b4a2ef732a6715bf7324c0aca594ef438d3a9703bf7895b",
   "redeem-past-maximum-age": "26e7bb8a689d97d3309b04e4671039dbad3dfcc89044a9118e23b776459ccb3d",
@@ -35,12 +36,12 @@
  "correspondence": {},
  "manifest": "verification/obligations.toml",
  "obligations": {
-  "release-boundary": "a3198dc6ecb44df6243921a4e0bae9fb9bdfcb6fb5de31f39b21d9cd81565dd6",
-  "release-ledger": "05c09dbce4a08bd4681311a3305385aee283a4d35416ed924eef7e1f89fa37fa",
-  "release-reachable": "9f0636750f4ea47bfcb10ce468f44975d5a945d1c9244b561386385cf328e8c5",
-  "snapshot-closure": "8f5f85474aa2b449f5600f2a7e1184d9d6588a9356302b6afec8b1824aa4f85f",
-  "snapshot-reachable": "0116c7707df3dd6b475e4323df2090dc181a79abc89d030341267cea6080b51a",
-  "snapshot-refusals": "9fa6411a41a6800ac26ac7377cd4af3ea1ef947ff4e2011d5c8b92f81af2bc53"
+  "release-boundary": "2eefad7d301c3e2e510dec69993135e918ddf3b6bedb1c0e0d3f93a934031d88",
+  "release-ledger": "3ffd514cf45ec78a70623c0e5194e30ca2a04c90e25d81cd786fa8f2acbcc99a",
+  "release-reachable": "5d8c1e6c8f1cfab3da8eaac147605ea80bdc0048510781638a5ef054972e1b28",
+  "snapshot-closure": "cd482b74639171f2fa774611de1b6fdc2322b7fe7c8c81aa811e41b9dd7907f4",
+  "snapshot-reachable": "0acf1c0bf68fe9053a65f988cee882ff14848a3ededde3c911b51f013418acb2",
+  "snapshot-refusals": "686b5c3be5e744c65d586f492eecc41ae22f41e3c0d3b25979721d4a8c9e8f59"
  },
  "schema": "fv-laws-lock/1"
 }

@@ -204,7 +204,8 @@ func (s *Service) Webhook(w http.ResponseWriter, r *http.Request) {
 	for _, job := range jobs {
 		ids = append(ids, job.ID)
 	}
-	json.NewEncoder(w).Encode(map[string][]string{"jobs": ids})
+	// Response delivery cannot roll back jobs already committed to the queue.
+	_ = json.NewEncoder(w).Encode(map[string][]string{"jobs": ids})
 }
 
 func (s *Service) deliveryJobs(guid, tag string, event pushEvent) []Job {

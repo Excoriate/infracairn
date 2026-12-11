@@ -1,33 +1,35 @@
 ![InfraCairn, a cairn set against the contour lines of a field atlas](docs/media/banner.webp)
 
-# Review Terraform and OpenTofu module upgrades
+# InfraCairn
 
-**InfraCairn is a self-hosted registry for Terraform and OpenTofu.** Find the exact module or provider release, inspect its contract, and see what the evidence says about adopting it in your stack.
+[![Build and verification](https://github.com/Excoriate/infracairn/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Excoriate/infracairn/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-315847)](LICENSE)
 
-[Run it locally](#run-it-locally) · [CLI and agents](#use-the-cli-and-agent-skill) · [Self-host](deploy/README.md) · [Contribute](CONTRIBUTING.md)
+**A self-hosted Terraform and OpenTofu registry for reviewing upgrades before you adopt them.** Inspect the exact module or provider release, see what its contract changes, and use your existing CI to record which consumers tested it.
 
-## A release review
+**Early development.** Run it locally to explore the workflows. Stable support and distribution depend on the [release qualification gates](RELEASE.md).
 
-A networking module can keep the same input names while changing a default or removing a historical resource move. InfraCairn extracts contracts from immutable archives and puts source-linked changes beside the exact version you can install. A consuming team can use its existing CI to supply compatibility evidence for the candidate and approval can enforce that evidence.
+[Quickstart](#run-it-locally) · [Examples](examples/README.md) · [CLI and agents](#use-the-cli-and-agent-skill) · [Self-host](deploy/README.md) · [Contribute](CONTRIBUTING.md)
 
-The same release review can compare [recorded provider interfaces](docs/provider-schema.md)
-at one exact platform, engine version, and provider archive.
+## Review an upgrade
+
+In the example network module, version `1.4.0` adds a required `routing_domain` field to the existing `subnet` input. The comparison shows the exact field and source location. Compatibility evidence is tied to the candidate archive and the consumer workflow that tested it. The same release view can compare [recorded provider interfaces](docs/provider-schema.md) for a specific engine, archive, and platform.
 
 [![InfraCairn showing changes between two network-module contracts](docs/media/compare.png)](docs/media/tour.webm)
 
-[Watch the 39-second walkthrough](docs/media/tour.webm) · [Mobile contract view](docs/media/mobile-contract.png)
-
-The walkthrough uses fixture modules published to a running local registry. [Capture details](docs/media/README.md)
+[Watch the walkthrough](docs/media/tour.webm) · [Mobile contract view](docs/media/mobile-contract.png) · [Reproduce the captures](docs/media/README.md)
 
 ## Run it locally
 
-Run the demo from a clone with GNU Make, Go, Node.js 26.15, npm, and Python 3 installed.
+From a clone, use [Just](CONTRIBUTING.md#toolchain), Go, Node.js, npm, and Python to start the disposable demo.
 
 ```sh
-make demo DEMO_PORT=8085
+just demo 8085
 ```
 
-Open [the local registry](http://127.0.0.1:8085). The demo publishes six fixture releases into a temporary catalog, then serves them on loopback. Open `atlas/network/aws` and switch to **Compare** to inspect the newly required `subnet.routing_domain` field. Stop the demo with Ctrl-C to remove its temporary data.
+Open [the local registry](http://127.0.0.1:8085), select `atlas/network/aws`, and open **Compare**. The demo publishes six fixture releases into a temporary catalog. Ctrl-C stops the registry and removes its data.
+
+Run the same comparison from a second terminal with `python3 examples/network-upgrade/review.py`. The [examples](examples/README.md) include a compatible upgrade and native Terraform and OpenTofu installs over trusted HTTPS.
 
 ## Use the CLI and agent skill
 
@@ -50,7 +52,7 @@ The skill guides the agent through the same CLI used by developers and CI. It
 keeps interface changes, observed consumer results, and approval separate. It
 also explains how to verify an authorized write after a lost response. [Shipped agent skill](skills/infracairn/SKILL.md) · [CLI operations](skills/infracairn/references/cli-operations.md)
 
-![InfraCairn catalog showing its searchable list of module and provider packages](docs/media/catalog.png)
+![InfraCairn catalog with search, namespace and package filters, and exact release links](docs/media/catalog.png)
 
 ## Operate your own registry
 
@@ -69,10 +71,10 @@ digest and fencing publication during cutover. The
 [backup and upgrade guide](docs/backup-and-upgrade.md) covers restoring the
 catalog and its referenced artifacts together.
 
-InfraCairn is in development. The [release policy](RELEASE.md) defines the stable qualification gates. The [formal verification guide](verification/README.md) records bounded laws and the corresponding runtime checks. [Product requirements](.ai/PRD.md) and [research](.ai/research/00-start-here.md) cover the full product scope.
+The [formal verification guide](verification/README.md) records bounded laws and the corresponding runtime checks. [Product requirements](.ai/PRD.md) and [research](.ai/research/00-start-here.md) explain the intended scope.
 
 ## Contribute
 
-Run `make check` for the same Go, race, formatting and TypeScript checks used by CI. The [contributor guide](CONTRIBUTING.md) explains the browser, stock-client, agent-skill and formal checks. Report security issues through [the private channel](SECURITY.md).
+Run `just` for the command menu or `just check` for the same Go, lint, race and TypeScript checks used by CI. The [contributor guide](CONTRIBUTING.md) explains the browser, stock-client, agent-skill and formal checks. Report security issues through [the private channel](SECURITY.md).
 
 InfraCairn is available under the [Apache License 2.0](LICENSE).

@@ -1,0 +1,790 @@
+{
+  "routes": [
+    {
+      "canonical_path": ".ai/harness/rules/domain/registry-protocol.md",
+      "canonical_sha256": "sha256:f328bb6732d4e7faf4989c27b121604b6d8c1264a23e869f61978a829e07cf5c",
+      "client": "claude",
+      "route_kind": "wrapper",
+      "route_path": ".claude/rules/domain/registry-protocol.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/actionable-artifact-gate.md",
+      "canonical_sha256": "sha256:a8500962977949a8c61b208d7c93186192bde509442caa353feedd8bfea8f602",
+      "client": "claude",
+      "route_kind": "wrapper",
+      "route_path": ".claude/rules/governance/actionable-artifact-gate.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/adversarial-dispatch-discipline.md",
+      "canonical_sha256": "sha256:635eda7b2bc2b5be21b17d56b29924240970a138fd97942f415064fa6494c141",
+      "client": "claude",
+      "route_kind": "wrapper",
+      "route_path": ".claude/rules/governance/adversarial-dispatch-discipline.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anchor-context-startup.md",
+      "canonical_sha256": "sha256:14cde256fd177186752a05fc61d773c9417a03d6ec726030f0ce6ffaead91bfb",
+      "client": "claude",
+      "route_kind": "wrapper",
+      "route_path": ".claude/rules/governance/anchor-context-startup.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anti-slop-gate.md",
+      "canonical_sha256": "sha256:7742b0647d53fd65e70618cfd66208f1e906581e7b4b183bbf89320a0b1b5864",
+      "client": "claude",
+      "route_kind": "wrapper",
+      "route_path": ".claude/rules/governance/anti-slop-gate.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/change-impact-review.md",
+      "canonical_sha256": "sha256:2c221425a7a502b0132341bfe541811eec6435e49aeba3e4a442e910b11b19cc",
+      "client": "claude",
+      "route_kind": "wrapper",
+      "route_path": ".claude/rules/governance/change-impact-review.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/ddd-freshness.md",
+      "canonical_sha256": "sha256:061b0cdd2c83f815121f867e575df9867d33b1d6e1efcec9bfbc87a94e50b362",
+      "client": "claude",
+      "route_kind": "wrapper",
+      "route_path": ".claude/rules/governance/ddd-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/harness-self-improvement.md",
+      "canonical_sha256": "sha256:e4834f875759282f0cd89a9eed0ddce63ef3662cd20243cbb37427c2bc57a075",
+      "client": "claude",
+      "route_kind": "wrapper",
+      "route_path": ".claude/rules/governance/harness-self-improvement.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/memory-freshness.md",
+      "canonical_sha256": "sha256:4d25692995a58c68aaf7a3b4be3fb5e05a263c03ff974219b569a005d45d28c8",
+      "client": "claude",
+      "route_kind": "wrapper",
+      "route_path": ".claude/rules/governance/memory-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/root-files-freshness.md",
+      "canonical_sha256": "sha256:eea0b39e3cd22a0d6af88948319b28b00ff589151f1f61038376af81642ddec4",
+      "client": "claude",
+      "route_kind": "wrapper",
+      "route_path": ".claude/rules/governance/root-files-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/rules-codebase-sync.md",
+      "canonical_sha256": "sha256:1e407df529e955ae5cae3ffaeb86f48b859e042a794c02876d73f5b566d3c48d",
+      "client": "claude",
+      "route_kind": "wrapper",
+      "route_path": ".claude/rules/governance/rules-codebase-sync.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/specs-driven.md",
+      "canonical_sha256": "sha256:b5449bd2f9bbe080a8c7adec900e359e313f23e3cd4e6b118d3cc57d8ed05764",
+      "client": "claude",
+      "route_kind": "wrapper",
+      "route_path": ".claude/rules/governance/specs-driven.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/operations/verification.md",
+      "canonical_sha256": "sha256:513e01b926cb077a8a5e29c8da992e94f7eb5f3b397faca3715a9e4344c972f3",
+      "client": "claude",
+      "route_kind": "wrapper",
+      "route_path": ".claude/rules/operations/verification.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/structure/repository-structure.md",
+      "canonical_sha256": "sha256:314afee0a3497da74d88ee695aa3e257c0a0415bd18ab556ccd7f58937843a86",
+      "client": "claude",
+      "route_kind": "wrapper",
+      "route_path": ".claude/rules/structure/repository-structure.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/domain/registry-protocol.md",
+      "canonical_sha256": "sha256:f328bb6732d4e7faf4989c27b121604b6d8c1264a23e869f61978a829e07cf5c",
+      "client": "cursor",
+      "route_kind": "wrapper",
+      "route_path": ".cursor/rules/domain-registry-protocol.mdc"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/actionable-artifact-gate.md",
+      "canonical_sha256": "sha256:a8500962977949a8c61b208d7c93186192bde509442caa353feedd8bfea8f602",
+      "client": "cursor",
+      "route_kind": "wrapper",
+      "route_path": ".cursor/rules/governance-actionable-artifact-gate.mdc"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/adversarial-dispatch-discipline.md",
+      "canonical_sha256": "sha256:635eda7b2bc2b5be21b17d56b29924240970a138fd97942f415064fa6494c141",
+      "client": "cursor",
+      "route_kind": "wrapper",
+      "route_path": ".cursor/rules/governance-adversarial-dispatch-discipline.mdc"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anchor-context-startup.md",
+      "canonical_sha256": "sha256:14cde256fd177186752a05fc61d773c9417a03d6ec726030f0ce6ffaead91bfb",
+      "client": "cursor",
+      "route_kind": "wrapper",
+      "route_path": ".cursor/rules/governance-anchor-context-startup.mdc"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anti-slop-gate.md",
+      "canonical_sha256": "sha256:7742b0647d53fd65e70618cfd66208f1e906581e7b4b183bbf89320a0b1b5864",
+      "client": "cursor",
+      "route_kind": "wrapper",
+      "route_path": ".cursor/rules/governance-anti-slop-gate.mdc"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/change-impact-review.md",
+      "canonical_sha256": "sha256:2c221425a7a502b0132341bfe541811eec6435e49aeba3e4a442e910b11b19cc",
+      "client": "cursor",
+      "route_kind": "wrapper",
+      "route_path": ".cursor/rules/governance-change-impact-review.mdc"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/ddd-freshness.md",
+      "canonical_sha256": "sha256:061b0cdd2c83f815121f867e575df9867d33b1d6e1efcec9bfbc87a94e50b362",
+      "client": "cursor",
+      "route_kind": "wrapper",
+      "route_path": ".cursor/rules/governance-ddd-freshness.mdc"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/harness-self-improvement.md",
+      "canonical_sha256": "sha256:e4834f875759282f0cd89a9eed0ddce63ef3662cd20243cbb37427c2bc57a075",
+      "client": "cursor",
+      "route_kind": "wrapper",
+      "route_path": ".cursor/rules/governance-harness-self-improvement.mdc"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/memory-freshness.md",
+      "canonical_sha256": "sha256:4d25692995a58c68aaf7a3b4be3fb5e05a263c03ff974219b569a005d45d28c8",
+      "client": "cursor",
+      "route_kind": "wrapper",
+      "route_path": ".cursor/rules/governance-memory-freshness.mdc"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/root-files-freshness.md",
+      "canonical_sha256": "sha256:eea0b39e3cd22a0d6af88948319b28b00ff589151f1f61038376af81642ddec4",
+      "client": "cursor",
+      "route_kind": "wrapper",
+      "route_path": ".cursor/rules/governance-root-files-freshness.mdc"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/rules-codebase-sync.md",
+      "canonical_sha256": "sha256:1e407df529e955ae5cae3ffaeb86f48b859e042a794c02876d73f5b566d3c48d",
+      "client": "cursor",
+      "route_kind": "wrapper",
+      "route_path": ".cursor/rules/governance-rules-codebase-sync.mdc"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/specs-driven.md",
+      "canonical_sha256": "sha256:b5449bd2f9bbe080a8c7adec900e359e313f23e3cd4e6b118d3cc57d8ed05764",
+      "client": "cursor",
+      "route_kind": "wrapper",
+      "route_path": ".cursor/rules/governance-specs-driven.mdc"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/operations/verification.md",
+      "canonical_sha256": "sha256:513e01b926cb077a8a5e29c8da992e94f7eb5f3b397faca3715a9e4344c972f3",
+      "client": "cursor",
+      "route_kind": "wrapper",
+      "route_path": ".cursor/rules/operations-verification.mdc"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/structure/repository-structure.md",
+      "canonical_sha256": "sha256:314afee0a3497da74d88ee695aa3e257c0a0415bd18ab556ccd7f58937843a86",
+      "client": "cursor",
+      "route_kind": "wrapper",
+      "route_path": ".cursor/rules/structure-repository-structure.mdc"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/domain/registry-protocol.md",
+      "canonical_sha256": "sha256:f328bb6732d4e7faf4989c27b121604b6d8c1264a23e869f61978a829e07cf5c",
+      "client": "codex",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/domain/registry-protocol.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/actionable-artifact-gate.md",
+      "canonical_sha256": "sha256:a8500962977949a8c61b208d7c93186192bde509442caa353feedd8bfea8f602",
+      "client": "codex",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/actionable-artifact-gate.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/adversarial-dispatch-discipline.md",
+      "canonical_sha256": "sha256:635eda7b2bc2b5be21b17d56b29924240970a138fd97942f415064fa6494c141",
+      "client": "codex",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/adversarial-dispatch-discipline.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anchor-context-startup.md",
+      "canonical_sha256": "sha256:14cde256fd177186752a05fc61d773c9417a03d6ec726030f0ce6ffaead91bfb",
+      "client": "codex",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/anchor-context-startup.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anti-slop-gate.md",
+      "canonical_sha256": "sha256:7742b0647d53fd65e70618cfd66208f1e906581e7b4b183bbf89320a0b1b5864",
+      "client": "codex",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/anti-slop-gate.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/change-impact-review.md",
+      "canonical_sha256": "sha256:2c221425a7a502b0132341bfe541811eec6435e49aeba3e4a442e910b11b19cc",
+      "client": "codex",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/change-impact-review.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/ddd-freshness.md",
+      "canonical_sha256": "sha256:061b0cdd2c83f815121f867e575df9867d33b1d6e1efcec9bfbc87a94e50b362",
+      "client": "codex",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/ddd-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/harness-self-improvement.md",
+      "canonical_sha256": "sha256:e4834f875759282f0cd89a9eed0ddce63ef3662cd20243cbb37427c2bc57a075",
+      "client": "codex",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/harness-self-improvement.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/memory-freshness.md",
+      "canonical_sha256": "sha256:4d25692995a58c68aaf7a3b4be3fb5e05a263c03ff974219b569a005d45d28c8",
+      "client": "codex",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/memory-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/root-files-freshness.md",
+      "canonical_sha256": "sha256:eea0b39e3cd22a0d6af88948319b28b00ff589151f1f61038376af81642ddec4",
+      "client": "codex",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/root-files-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/rules-codebase-sync.md",
+      "canonical_sha256": "sha256:1e407df529e955ae5cae3ffaeb86f48b859e042a794c02876d73f5b566d3c48d",
+      "client": "codex",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/rules-codebase-sync.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/specs-driven.md",
+      "canonical_sha256": "sha256:b5449bd2f9bbe080a8c7adec900e359e313f23e3cd4e6b118d3cc57d8ed05764",
+      "client": "codex",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/specs-driven.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/operations/verification.md",
+      "canonical_sha256": "sha256:513e01b926cb077a8a5e29c8da992e94f7eb5f3b397faca3715a9e4344c972f3",
+      "client": "codex",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/operations/verification.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/structure/repository-structure.md",
+      "canonical_sha256": "sha256:314afee0a3497da74d88ee695aa3e257c0a0415bd18ab556ccd7f58937843a86",
+      "client": "codex",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/structure/repository-structure.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/domain/registry-protocol.md",
+      "canonical_sha256": "sha256:f328bb6732d4e7faf4989c27b121604b6d8c1264a23e869f61978a829e07cf5c",
+      "client": "copilot",
+      "route_kind": "wrapper",
+      "route_path": ".github/instructions/domain-registry-protocol.instructions.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/actionable-artifact-gate.md",
+      "canonical_sha256": "sha256:a8500962977949a8c61b208d7c93186192bde509442caa353feedd8bfea8f602",
+      "client": "copilot",
+      "route_kind": "wrapper",
+      "route_path": ".github/instructions/governance-actionable-artifact-gate.instructions.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/adversarial-dispatch-discipline.md",
+      "canonical_sha256": "sha256:635eda7b2bc2b5be21b17d56b29924240970a138fd97942f415064fa6494c141",
+      "client": "copilot",
+      "route_kind": "wrapper",
+      "route_path": ".github/instructions/governance-adversarial-dispatch-discipline.instructions.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anchor-context-startup.md",
+      "canonical_sha256": "sha256:14cde256fd177186752a05fc61d773c9417a03d6ec726030f0ce6ffaead91bfb",
+      "client": "copilot",
+      "route_kind": "wrapper",
+      "route_path": ".github/instructions/governance-anchor-context-startup.instructions.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anti-slop-gate.md",
+      "canonical_sha256": "sha256:7742b0647d53fd65e70618cfd66208f1e906581e7b4b183bbf89320a0b1b5864",
+      "client": "copilot",
+      "route_kind": "wrapper",
+      "route_path": ".github/instructions/governance-anti-slop-gate.instructions.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/change-impact-review.md",
+      "canonical_sha256": "sha256:2c221425a7a502b0132341bfe541811eec6435e49aeba3e4a442e910b11b19cc",
+      "client": "copilot",
+      "route_kind": "wrapper",
+      "route_path": ".github/instructions/governance-change-impact-review.instructions.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/ddd-freshness.md",
+      "canonical_sha256": "sha256:061b0cdd2c83f815121f867e575df9867d33b1d6e1efcec9bfbc87a94e50b362",
+      "client": "copilot",
+      "route_kind": "wrapper",
+      "route_path": ".github/instructions/governance-ddd-freshness.instructions.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/harness-self-improvement.md",
+      "canonical_sha256": "sha256:e4834f875759282f0cd89a9eed0ddce63ef3662cd20243cbb37427c2bc57a075",
+      "client": "copilot",
+      "route_kind": "wrapper",
+      "route_path": ".github/instructions/governance-harness-self-improvement.instructions.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/memory-freshness.md",
+      "canonical_sha256": "sha256:4d25692995a58c68aaf7a3b4be3fb5e05a263c03ff974219b569a005d45d28c8",
+      "client": "copilot",
+      "route_kind": "wrapper",
+      "route_path": ".github/instructions/governance-memory-freshness.instructions.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/root-files-freshness.md",
+      "canonical_sha256": "sha256:eea0b39e3cd22a0d6af88948319b28b00ff589151f1f61038376af81642ddec4",
+      "client": "copilot",
+      "route_kind": "wrapper",
+      "route_path": ".github/instructions/governance-root-files-freshness.instructions.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/rules-codebase-sync.md",
+      "canonical_sha256": "sha256:1e407df529e955ae5cae3ffaeb86f48b859e042a794c02876d73f5b566d3c48d",
+      "client": "copilot",
+      "route_kind": "wrapper",
+      "route_path": ".github/instructions/governance-rules-codebase-sync.instructions.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/specs-driven.md",
+      "canonical_sha256": "sha256:b5449bd2f9bbe080a8c7adec900e359e313f23e3cd4e6b118d3cc57d8ed05764",
+      "client": "copilot",
+      "route_kind": "wrapper",
+      "route_path": ".github/instructions/governance-specs-driven.instructions.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/operations/verification.md",
+      "canonical_sha256": "sha256:513e01b926cb077a8a5e29c8da992e94f7eb5f3b397faca3715a9e4344c972f3",
+      "client": "copilot",
+      "route_kind": "wrapper",
+      "route_path": ".github/instructions/operations-verification.instructions.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/structure/repository-structure.md",
+      "canonical_sha256": "sha256:314afee0a3497da74d88ee695aa3e257c0a0415bd18ab556ccd7f58937843a86",
+      "client": "copilot",
+      "route_kind": "wrapper",
+      "route_path": ".github/instructions/structure-repository-structure.instructions.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/domain/registry-protocol.md",
+      "canonical_sha256": "sha256:f328bb6732d4e7faf4989c27b121604b6d8c1264a23e869f61978a829e07cf5c",
+      "client": "omp",
+      "route_kind": "wrapper",
+      "route_path": ".omp/rules/domain-registry-protocol.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/actionable-artifact-gate.md",
+      "canonical_sha256": "sha256:a8500962977949a8c61b208d7c93186192bde509442caa353feedd8bfea8f602",
+      "client": "omp",
+      "route_kind": "wrapper",
+      "route_path": ".omp/rules/governance-actionable-artifact-gate.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/adversarial-dispatch-discipline.md",
+      "canonical_sha256": "sha256:635eda7b2bc2b5be21b17d56b29924240970a138fd97942f415064fa6494c141",
+      "client": "omp",
+      "route_kind": "wrapper",
+      "route_path": ".omp/rules/governance-adversarial-dispatch-discipline.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anchor-context-startup.md",
+      "canonical_sha256": "sha256:14cde256fd177186752a05fc61d773c9417a03d6ec726030f0ce6ffaead91bfb",
+      "client": "omp",
+      "route_kind": "wrapper",
+      "route_path": ".omp/rules/governance-anchor-context-startup.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anti-slop-gate.md",
+      "canonical_sha256": "sha256:7742b0647d53fd65e70618cfd66208f1e906581e7b4b183bbf89320a0b1b5864",
+      "client": "omp",
+      "route_kind": "wrapper",
+      "route_path": ".omp/rules/governance-anti-slop-gate.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/change-impact-review.md",
+      "canonical_sha256": "sha256:2c221425a7a502b0132341bfe541811eec6435e49aeba3e4a442e910b11b19cc",
+      "client": "omp",
+      "route_kind": "wrapper",
+      "route_path": ".omp/rules/governance-change-impact-review.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/ddd-freshness.md",
+      "canonical_sha256": "sha256:061b0cdd2c83f815121f867e575df9867d33b1d6e1efcec9bfbc87a94e50b362",
+      "client": "omp",
+      "route_kind": "wrapper",
+      "route_path": ".omp/rules/governance-ddd-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/harness-self-improvement.md",
+      "canonical_sha256": "sha256:e4834f875759282f0cd89a9eed0ddce63ef3662cd20243cbb37427c2bc57a075",
+      "client": "omp",
+      "route_kind": "wrapper",
+      "route_path": ".omp/rules/governance-harness-self-improvement.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/memory-freshness.md",
+      "canonical_sha256": "sha256:4d25692995a58c68aaf7a3b4be3fb5e05a263c03ff974219b569a005d45d28c8",
+      "client": "omp",
+      "route_kind": "wrapper",
+      "route_path": ".omp/rules/governance-memory-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/root-files-freshness.md",
+      "canonical_sha256": "sha256:eea0b39e3cd22a0d6af88948319b28b00ff589151f1f61038376af81642ddec4",
+      "client": "omp",
+      "route_kind": "wrapper",
+      "route_path": ".omp/rules/governance-root-files-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/rules-codebase-sync.md",
+      "canonical_sha256": "sha256:1e407df529e955ae5cae3ffaeb86f48b859e042a794c02876d73f5b566d3c48d",
+      "client": "omp",
+      "route_kind": "wrapper",
+      "route_path": ".omp/rules/governance-rules-codebase-sync.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/specs-driven.md",
+      "canonical_sha256": "sha256:b5449bd2f9bbe080a8c7adec900e359e313f23e3cd4e6b118d3cc57d8ed05764",
+      "client": "omp",
+      "route_kind": "wrapper",
+      "route_path": ".omp/rules/governance-specs-driven.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/operations/verification.md",
+      "canonical_sha256": "sha256:513e01b926cb077a8a5e29c8da992e94f7eb5f3b397faca3715a9e4344c972f3",
+      "client": "omp",
+      "route_kind": "wrapper",
+      "route_path": ".omp/rules/operations-verification.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/structure/repository-structure.md",
+      "canonical_sha256": "sha256:314afee0a3497da74d88ee695aa3e257c0a0415bd18ab556ccd7f58937843a86",
+      "client": "omp",
+      "route_kind": "wrapper",
+      "route_path": ".omp/rules/structure-repository-structure.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/domain/registry-protocol.md",
+      "canonical_sha256": "sha256:f328bb6732d4e7faf4989c27b121604b6d8c1264a23e869f61978a829e07cf5c",
+      "client": "pi",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/domain/registry-protocol.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/actionable-artifact-gate.md",
+      "canonical_sha256": "sha256:a8500962977949a8c61b208d7c93186192bde509442caa353feedd8bfea8f602",
+      "client": "pi",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/actionable-artifact-gate.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/adversarial-dispatch-discipline.md",
+      "canonical_sha256": "sha256:635eda7b2bc2b5be21b17d56b29924240970a138fd97942f415064fa6494c141",
+      "client": "pi",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/adversarial-dispatch-discipline.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anchor-context-startup.md",
+      "canonical_sha256": "sha256:14cde256fd177186752a05fc61d773c9417a03d6ec726030f0ce6ffaead91bfb",
+      "client": "pi",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/anchor-context-startup.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anti-slop-gate.md",
+      "canonical_sha256": "sha256:7742b0647d53fd65e70618cfd66208f1e906581e7b4b183bbf89320a0b1b5864",
+      "client": "pi",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/anti-slop-gate.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/change-impact-review.md",
+      "canonical_sha256": "sha256:2c221425a7a502b0132341bfe541811eec6435e49aeba3e4a442e910b11b19cc",
+      "client": "pi",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/change-impact-review.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/ddd-freshness.md",
+      "canonical_sha256": "sha256:061b0cdd2c83f815121f867e575df9867d33b1d6e1efcec9bfbc87a94e50b362",
+      "client": "pi",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/ddd-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/harness-self-improvement.md",
+      "canonical_sha256": "sha256:e4834f875759282f0cd89a9eed0ddce63ef3662cd20243cbb37427c2bc57a075",
+      "client": "pi",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/harness-self-improvement.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/memory-freshness.md",
+      "canonical_sha256": "sha256:4d25692995a58c68aaf7a3b4be3fb5e05a263c03ff974219b569a005d45d28c8",
+      "client": "pi",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/memory-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/root-files-freshness.md",
+      "canonical_sha256": "sha256:eea0b39e3cd22a0d6af88948319b28b00ff589151f1f61038376af81642ddec4",
+      "client": "pi",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/root-files-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/rules-codebase-sync.md",
+      "canonical_sha256": "sha256:1e407df529e955ae5cae3ffaeb86f48b859e042a794c02876d73f5b566d3c48d",
+      "client": "pi",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/rules-codebase-sync.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/specs-driven.md",
+      "canonical_sha256": "sha256:b5449bd2f9bbe080a8c7adec900e359e313f23e3cd4e6b118d3cc57d8ed05764",
+      "client": "pi",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/specs-driven.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/operations/verification.md",
+      "canonical_sha256": "sha256:513e01b926cb077a8a5e29c8da992e94f7eb5f3b397faca3715a9e4344c972f3",
+      "client": "pi",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/operations/verification.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/structure/repository-structure.md",
+      "canonical_sha256": "sha256:314afee0a3497da74d88ee695aa3e257c0a0415bd18ab556ccd7f58937843a86",
+      "client": "pi",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/structure/repository-structure.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/domain/registry-protocol.md",
+      "canonical_sha256": "sha256:f328bb6732d4e7faf4989c27b121604b6d8c1264a23e869f61978a829e07cf5c",
+      "client": "antigravity",
+      "route_kind": "wrapper",
+      "route_path": ".agents/rules/domain-registry-protocol.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/actionable-artifact-gate.md",
+      "canonical_sha256": "sha256:a8500962977949a8c61b208d7c93186192bde509442caa353feedd8bfea8f602",
+      "client": "antigravity",
+      "route_kind": "wrapper",
+      "route_path": ".agents/rules/governance-actionable-artifact-gate.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/adversarial-dispatch-discipline.md",
+      "canonical_sha256": "sha256:635eda7b2bc2b5be21b17d56b29924240970a138fd97942f415064fa6494c141",
+      "client": "antigravity",
+      "route_kind": "wrapper",
+      "route_path": ".agents/rules/governance-adversarial-dispatch-discipline.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anchor-context-startup.md",
+      "canonical_sha256": "sha256:14cde256fd177186752a05fc61d773c9417a03d6ec726030f0ce6ffaead91bfb",
+      "client": "antigravity",
+      "route_kind": "wrapper",
+      "route_path": ".agents/rules/governance-anchor-context-startup.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anti-slop-gate.md",
+      "canonical_sha256": "sha256:7742b0647d53fd65e70618cfd66208f1e906581e7b4b183bbf89320a0b1b5864",
+      "client": "antigravity",
+      "route_kind": "wrapper",
+      "route_path": ".agents/rules/governance-anti-slop-gate.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/change-impact-review.md",
+      "canonical_sha256": "sha256:2c221425a7a502b0132341bfe541811eec6435e49aeba3e4a442e910b11b19cc",
+      "client": "antigravity",
+      "route_kind": "wrapper",
+      "route_path": ".agents/rules/governance-change-impact-review.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/ddd-freshness.md",
+      "canonical_sha256": "sha256:061b0cdd2c83f815121f867e575df9867d33b1d6e1efcec9bfbc87a94e50b362",
+      "client": "antigravity",
+      "route_kind": "wrapper",
+      "route_path": ".agents/rules/governance-ddd-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/harness-self-improvement.md",
+      "canonical_sha256": "sha256:e4834f875759282f0cd89a9eed0ddce63ef3662cd20243cbb37427c2bc57a075",
+      "client": "antigravity",
+      "route_kind": "wrapper",
+      "route_path": ".agents/rules/governance-harness-self-improvement.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/memory-freshness.md",
+      "canonical_sha256": "sha256:4d25692995a58c68aaf7a3b4be3fb5e05a263c03ff974219b569a005d45d28c8",
+      "client": "antigravity",
+      "route_kind": "wrapper",
+      "route_path": ".agents/rules/governance-memory-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/root-files-freshness.md",
+      "canonical_sha256": "sha256:eea0b39e3cd22a0d6af88948319b28b00ff589151f1f61038376af81642ddec4",
+      "client": "antigravity",
+      "route_kind": "wrapper",
+      "route_path": ".agents/rules/governance-root-files-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/rules-codebase-sync.md",
+      "canonical_sha256": "sha256:1e407df529e955ae5cae3ffaeb86f48b859e042a794c02876d73f5b566d3c48d",
+      "client": "antigravity",
+      "route_kind": "wrapper",
+      "route_path": ".agents/rules/governance-rules-codebase-sync.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/specs-driven.md",
+      "canonical_sha256": "sha256:b5449bd2f9bbe080a8c7adec900e359e313f23e3cd4e6b118d3cc57d8ed05764",
+      "client": "antigravity",
+      "route_kind": "wrapper",
+      "route_path": ".agents/rules/governance-specs-driven.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/operations/verification.md",
+      "canonical_sha256": "sha256:513e01b926cb077a8a5e29c8da992e94f7eb5f3b397faca3715a9e4344c972f3",
+      "client": "antigravity",
+      "route_kind": "wrapper",
+      "route_path": ".agents/rules/operations-verification.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/structure/repository-structure.md",
+      "canonical_sha256": "sha256:314afee0a3497da74d88ee695aa3e257c0a0415bd18ab556ccd7f58937843a86",
+      "client": "antigravity",
+      "route_kind": "wrapper",
+      "route_path": ".agents/rules/structure-repository-structure.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/domain/registry-protocol.md",
+      "canonical_sha256": "sha256:f328bb6732d4e7faf4989c27b121604b6d8c1264a23e869f61978a829e07cf5c",
+      "client": "opencode",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/domain/registry-protocol.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/actionable-artifact-gate.md",
+      "canonical_sha256": "sha256:a8500962977949a8c61b208d7c93186192bde509442caa353feedd8bfea8f602",
+      "client": "opencode",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/actionable-artifact-gate.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/adversarial-dispatch-discipline.md",
+      "canonical_sha256": "sha256:635eda7b2bc2b5be21b17d56b29924240970a138fd97942f415064fa6494c141",
+      "client": "opencode",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/adversarial-dispatch-discipline.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anchor-context-startup.md",
+      "canonical_sha256": "sha256:14cde256fd177186752a05fc61d773c9417a03d6ec726030f0ce6ffaead91bfb",
+      "client": "opencode",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/anchor-context-startup.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/anti-slop-gate.md",
+      "canonical_sha256": "sha256:7742b0647d53fd65e70618cfd66208f1e906581e7b4b183bbf89320a0b1b5864",
+      "client": "opencode",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/anti-slop-gate.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/change-impact-review.md",
+      "canonical_sha256": "sha256:2c221425a7a502b0132341bfe541811eec6435e49aeba3e4a442e910b11b19cc",
+      "client": "opencode",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/change-impact-review.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/ddd-freshness.md",
+      "canonical_sha256": "sha256:061b0cdd2c83f815121f867e575df9867d33b1d6e1efcec9bfbc87a94e50b362",
+      "client": "opencode",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/ddd-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/harness-self-improvement.md",
+      "canonical_sha256": "sha256:e4834f875759282f0cd89a9eed0ddce63ef3662cd20243cbb37427c2bc57a075",
+      "client": "opencode",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/harness-self-improvement.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/memory-freshness.md",
+      "canonical_sha256": "sha256:4d25692995a58c68aaf7a3b4be3fb5e05a263c03ff974219b569a005d45d28c8",
+      "client": "opencode",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/memory-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/root-files-freshness.md",
+      "canonical_sha256": "sha256:eea0b39e3cd22a0d6af88948319b28b00ff589151f1f61038376af81642ddec4",
+      "client": "opencode",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/root-files-freshness.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/rules-codebase-sync.md",
+      "canonical_sha256": "sha256:1e407df529e955ae5cae3ffaeb86f48b859e042a794c02876d73f5b566d3c48d",
+      "client": "opencode",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/rules-codebase-sync.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/governance/specs-driven.md",
+      "canonical_sha256": "sha256:b5449bd2f9bbe080a8c7adec900e359e313f23e3cd4e6b118d3cc57d8ed05764",
+      "client": "opencode",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/governance/specs-driven.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/operations/verification.md",
+      "canonical_sha256": "sha256:513e01b926cb077a8a5e29c8da992e94f7eb5f3b397faca3715a9e4344c972f3",
+      "client": "opencode",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/operations/verification.md"
+    },
+    {
+      "canonical_path": ".ai/harness/rules/structure/repository-structure.md",
+      "canonical_sha256": "sha256:314afee0a3497da74d88ee695aa3e257c0a0415bd18ab556ccd7f58937843a86",
+      "client": "opencode",
+      "route_kind": "canonical",
+      "route_path": ".ai/harness/rules/structure/repository-structure.md"
+    }
+  ],
+  "schema": "rule-load-plan/v1",
+  "source_fingerprint": "sha256:189b8379197ec364a6619a962ac73a75d0ed2aed0a8d27f35136a22c1a6df92b"
+}

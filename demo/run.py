@@ -14,6 +14,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.request
@@ -296,7 +297,7 @@ def launch(args) -> None:
     binary = args.binary.resolve(strict=True)
     web = args.web.resolve(strict=True)
     if not (web / "index.html").is_file():
-        raise RuntimeError("Build the web application first with make build.")
+        raise RuntimeError("Build the web application first with just build.")
     port = choose_port(args.port)
     url = f"http://127.0.0.1:{port}"
     with tempfile.TemporaryDirectory(prefix="infracairn-demo-") as directory:
@@ -342,12 +343,11 @@ def launch(args) -> None:
             ) as server:
                 ready(url, server, log_path)
 
-                def cli(*command, anonymous=False):
-                    credential = [] if anonymous else ["--token-file", str(token_file)]
+                def cli(*command):
                     result = subprocess.run(
                         [
                             str(binary), "--url", url,
-                            "--allow-http-loopback", *credential,
+                            "--allow-http-loopback", "--token-file", str(token_file),
                             *map(str, command),
                         ],
                         cwd=temporary,
@@ -364,16 +364,7 @@ def launch(args) -> None:
                 releases = seed(cli, temporary)
                 assert_launch(url, releases)
                 if args.check:
-                    history = cli("versions", "--kind", "module", "--namespace", "atlas",
-                                  "--name", "network", "--system", "aws", anonymous=True)
-                    actual = {item["manifest"]["version"]: item["id"] for item in history["releases"]}
-                    for version in ("1.3.2", "1.4.0"):
-                        if actual.get(version) != releases[f"atlas/network@{version}"]:
-                            raise RuntimeError(f"The public CLI returned the wrong release for {version}.")
-                    result = cli("compare", actual["1.3.2"], actual["1.4.0"], anonymous=True)
-                    if not any(change["subject"] == "var.subnet.routing_domain" and change["severity"] == "breaking"
-                               for change in result["changes"]):
-                        raise RuntimeError("The public CLI did not report the documented module contract change.")
+                    check_public_examples(binary, port, releases, env)
                 if args.capture:
                     env["INFRACAIRN_DEMO_URL"] = url
                     env["INFRACAIRN_DEMO_RELEASES"] = json.dumps(releases)
@@ -392,6 +383,27 @@ def launch(args) -> None:
                     code = server.wait()
                     if code != 0:
                         raise RuntimeError(f"The disposable registry exited with status {code}.")
+
+
+def check_public_examples(binary: Path, port: int, releases: dict[str, str], env: dict[str, str]) -> None:
+    example = ROOT / "examples" / "network-upgrade" / "review.py"
+    cases = (
+        ("1.3.2", "1.4.0", "var.subnet.routing_domain", "breaking"),
+        ("1.3.1", "1.3.2", "var.subnet.ipv6", "review"),
+    )
+    for before, after, subject, severity in cases:
+        result = subprocess.run(
+            [sys.executable, str(example), "--binary", str(binary), "--port", str(port),
+             "--before", before, "--after", after],
+            env=env, stdout=subprocess.PIPE, text=True, check=True, timeout=30,
+        )
+        review = json.loads(result.stdout)
+        for side, version in (("before", before), ("after", after)):
+            release = review[side]
+            if release["version"] != version or release["release_id"] != releases[f"atlas/network@{version}"]:
+                raise RuntimeError(f"The public example returned the wrong release for {version}.")
+        if not any(change["subject"] == subject and change["severity"] == severity for change in review["changes"]):
+            raise RuntimeError(f"The public example did not report {subject} with severity {severity}.")
 
 
 def main() -> None:

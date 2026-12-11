@@ -76,7 +76,7 @@ func publish(ctx context.Context, args []string) (invocation, *failure) {
 	files := make([]upload, 0, len(artifacts))
 	closeFiles := func() {
 		for _, file := range files {
-			file.file.Close()
+			_ = file.file.Close()
 		}
 	}
 	used := make(map[string]bool, len(artifacts))
@@ -124,7 +124,7 @@ func publish(ctx context.Context, args []string) (invocation, *failure) {
 		method: http.MethodPost, path: "/api/v1/releases", body: reader,
 		mediaType: form.FormDataContentType(), recovery: releaseRecovery(id),
 		close: func() {
-			reader.Close()
+			_ = reader.Close()
 			<-done
 		},
 		validate: func(v any) bool {
@@ -204,17 +204,17 @@ func inspectArtifact(ctx context.Context, root *os.Root, name string) (upload, e
 	}
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() || !os.SameFile(info, before) || info.Size() <= 0 || info.Size() > maxArtifact {
-		file.Close()
+		_ = file.Close()
 		return upload{}, errors.New("artifact changed or has invalid size")
 	}
 	h := sha256.New()
 	n, err := io.Copy(h, io.LimitReader(contextReader{ctx, file}, info.Size()+1))
 	if err != nil || n != info.Size() {
-		file.Close()
+		_ = file.Close()
 		return upload{}, errors.New("cannot hash file at its observed size")
 	}
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		file.Close()
+		_ = file.Close()
 		return upload{}, err
 	}
 	return upload{name: name, hash: hex.EncodeToString(h.Sum(nil)), size: n, file: file}, nil

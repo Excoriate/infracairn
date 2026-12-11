@@ -40,7 +40,7 @@ async function fixtures() {
       root,
       configFile: false,
       cacheDir,
-      server: { middlewareMode: true, hmr: false },
+      server: { middlewareMode: true, hmr: false, ws: false },
     })
     if (interrupted) return
     server = createHTTPServer(vite.middlewares)

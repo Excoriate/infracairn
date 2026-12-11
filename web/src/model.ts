@@ -188,6 +188,11 @@ export function versionQuery(address: Address): string {
   return `/api/v1/releases?${values}`
 }
 
+export function previousPublishedRelease(versions: readonly Release[], releaseID: string): Release | undefined {
+  const index = versions.findIndex((version) => version.id === releaseID)
+  return index < 0 ? undefined : versions.slice(index + 1).find((version) => version.state === "active")
+}
+
 export function exactAddress(address: Address, registry: string): string {
   return `${address.kind === "mirror" ? address.origin ?? registry : registry}/${coordinate(address)}`
 }

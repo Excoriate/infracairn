@@ -29,8 +29,7 @@ func ensureLocalKey(path string) (string, error) {
 	}
 	defer os.Remove(tmp.Name())
 	if _, err := fmt.Fprintln(tmp, value); err != nil {
-		tmp.Close()
-		return "", err
+		return "", errors.Join(err, tmp.Close())
 	}
 	if err := errors.Join(tmp.Sync(), tmp.Close()); err != nil {
 		return "", err

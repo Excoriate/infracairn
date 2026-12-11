@@ -28,7 +28,7 @@ curl -fsS http://127.0.0.1:8080/.well-known/terraform.json
 `docker compose down` stops the project and retains its data. Compose publishes the port only on the host's loopback interface. Set `INFRACAIRN_DEV_PORT` when the default is occupied. Build the CLI from the repository root and authenticate with the token file:
 
 ```sh
-make build
+just build
 ./build/infracairn --url http://127.0.0.1:8080 --allow-http-loopback \
   --token-file deploy/local/secrets/admin-token whoami
 ```

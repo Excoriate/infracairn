@@ -48,7 +48,7 @@ def wait_for_catalog(origin: str, server: subprocess.Popen[bytes]) -> None:
 
 def run(browser: str | None) -> None:
     if not (ROOT / "build" / "infracairn").is_file() or not (ROOT / "web" / "dist" / "index.html").is_file():
-        raise RuntimeError("Run make build before the live browser tests.")
+        raise RuntimeError("Run just build before the live browser tests.")
     port = local_port()
     origin = f"http://127.0.0.1:{port}"
     env = {key: value for key, value in os.environ.items() if not key.startswith("INFRACAIRN_")}

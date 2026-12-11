@@ -12,7 +12,11 @@ test("disposable real registry delivers catalog, contract, comparison, and insta
     outbound.push(target.origin)
     return route.abort()
   })
+  const illustration = page.waitForResponse((response) => new URL(response.url()).pathname === "/atlas-contours.webp")
   await page.goto("/")
+  const illustrated = await illustration
+  expect(illustrated.ok()).toBe(true)
+  expect(illustrated.headers()["content-type"]).toBe("image/webp")
   await expect(page.getByRole("heading", { name: "Registry catalog" })).toBeVisible()
   await expect(page.getByRole("list", { name: "Packages", exact: true }).getByRole("listitem")).toHaveCount(4)
   const search = page.getByRole("searchbox", { name: "Search packages" })

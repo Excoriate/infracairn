@@ -1,0 +1,771 @@
+{
+  "schema": "verification-surface/v1",
+  "generated_at": "2026-12-11T11:19:59Z",
+  "source_fingerprint": "sha256:6ad4ee11a824a5a4a5830255f8ebafe0a177f89b62806cb1f633bf23f769a83e",
+  "status": "fresh",
+  "ci_relation": "drift",
+  "source_files": {
+  ".github/workflows/ci.yml": "sha256:2969128bfc960401808979e38b4e5e9677f7e4132f0f3b9ab21e17f3a55c9427",
+  ".golangci.yml": "sha256:e96cb0c3630e2729a777158a2e6c2ebf316cf10203d9c0f8809f0333bbd41b46",
+  "Justfile": "sha256:83d321000f6e779fd2fcd7b6d8ecf4314d480e742d1d468d424966ad1428f229",
+  "go.mod": "sha256:36ceead913a47296cdab8ce59024574f2c45ac04e90bc64393927d7cd2bc438e",
+  "web/package-lock.json": "sha256:16f9acd963ee477a3616f2a88e5bd6e7b8723985d0d2be461a20d718fd9e3929",
+  "web/package.json": "sha256:90af1d3eca3bcd6964511360bcb5c57e97aa4f92901fbf3737b0c566e968a64d"
+},
+  "routes": [
+  {
+    "acceptance": "declared verifier exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/Cellar/golangci-lint/2.16.0/bin/golangci-lint run",
+    "command_sha256": "sha256:600729d49dcae3562f752f0bee0ce10c4f61c30d0ac1bac86c4c650801afcc3e",
+    "does_not_prove": "tests or runtime behavior",
+    "id": "golangci-lint",
+    "last_exercised": null,
+    "match": "**/*.go",
+    "pass_proves": "the Go module satisfies declared golangci-lint rules",
+    "positive_argv": [
+      "/opt/homebrew/Cellar/golangci-lint/2.16.0/bin/golangci-lint",
+      "run"
+    ],
+    "promotion_probe": "probe tool version, then exercise in an authorized disposable isolation boundary",
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": ".golangci.yml",
+        "sha256": "sha256:e96cb0c3630e2729a777158a2e6c2ebf316cf10203d9c0f8809f0333bbd41b46"
+      }
+    ],
+    "state": "runnable",
+    "suite_command": "/opt/homebrew/Cellar/golangci-lint/2.16.0/bin/golangci-lint run",
+    "tool_evidence": {
+      "binary_sha256": "sha256:111d0b04963a6d26677d381a3b51a3e6c40afe11fe7989f22baedd8587048312",
+      "execution_policy": "external isolated receipt only; discovery never runs declared verifier",
+      "resolved_path": "/opt/homebrew/Cellar/golangci-lint/2.16.0/bin/golangci-lint",
+      "tool": "golangci-lint",
+      "version_probe": "golangci-lint:/opt/homebrew/Cellar/golangci-lint/2.16.0/bin/golangci-lint:golangci-lint has version 2.16.0 built with go1.27.5 from 4142a21 on 2026-12-09T12:05:04Z:rc=0"
+    },
+    "working_directory": "."
+  },
+  {
+    "acceptance": "declared verifier exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "cli_dir=\"$(mktemp -d \"${RUNNER_TEMP}/infracairn-cli.XXXXXX\")\"\ncd \"$cli_dir\"\n\n# Expected hashes are from the upstream signed release manifests.\nterraform_archive=terraform_1.17.3_linux_amd64.zip\ntofu_archive=tofu_1.13.11_linux_amd64.zip\ncurl --fail --silent --show-error --location --retry 2 \\\n  \"https://releases.hashicorp.com/terraform/1.17.3/$terraform_archive\" --output \"$terraform_archive\"\ncurl --fail --silent --show-error --location --retry 2 \\\n  \"https://github.com/opentofu/opentofu/releases/download/v1.13.11/$tofu_archive\" --output \"$tofu_archive\"\nsha256sum --check --strict <<SUMS\nc020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510  $terraform_archive\n3bbd03884e96daa05e11c94ae3d785ba4506d945993c636868eb9b847e3298ba  $tofu_archive\nSUMS\nunzip -q \"$terraform_archive\" terraform\nunzip -q \"$tofu_archive\" tofu\n./terraform version -json\n./tofu version -json\nprintf '%s\\n' \"$cli_dir\" >> \"$GITHUB_PATH\"",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/Cellar/go/1.27.5/libexec/bin/go test ./...",
+    "command_sha256": "sha256:cd72816f99d8c69dff85a73e3de8d283222833f60e2253ac6c2a6bff1da7614c",
+    "does_not_prove": "external systems or untested build tags",
+    "id": "go-test",
+    "last_exercised": null,
+    "match": "**/*.go",
+    "pass_proves": "the Go module test suite completes",
+    "positive_argv": [
+      "/opt/homebrew/Cellar/go/1.27.5/libexec/bin/go",
+      "test",
+      "./..."
+    ],
+    "promotion_probe": "probe tool version, then exercise in an authorized disposable isolation boundary",
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "go.mod",
+        "sha256": "sha256:36ceead913a47296cdab8ce59024574f2c45ac04e90bc64393927d7cd2bc438e"
+      }
+    ],
+    "state": "declared-but-unverified",
+    "suite_command": "/opt/homebrew/Cellar/go/1.27.5/libexec/bin/go test ./...",
+    "tool_evidence": {
+      "binary_sha256": "sha256:b483ccca42c57e09e1828499c5cb9eef724e4380a45be0f2c456fedc70d26a4f",
+      "execution_policy": "external isolated receipt only; discovery never runs declared verifier",
+      "resolved_path": "/opt/homebrew/Cellar/go/1.27.5/libexec/bin/go",
+      "tool": "go",
+      "version_probe": "go:/opt/homebrew/Cellar/go/1.27.5/libexec/bin/go:flag provided but not defined: -version:rc=2"
+    },
+    "working_directory": "."
+  },
+  {
+    "acceptance": "live client and language server return diagnostics for the selected file",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "client-native LSP diagnostics",
+    "command_sha256": "sha256:86f69e36526759fd7b8da438a10d1ac9c0fb640d22d6a7c50fd83a8e43c2e42c",
+    "does_not_prove": "tests, build, runtime behavior, or client-independent availability",
+    "id": "lsp-diagnostics",
+    "last_exercised": null,
+    "match": "**/*",
+    "pass_proves": "the configured language server reports no selected diagnostics",
+    "promotion_probe": "probe the live client LSP surface and language server before use",
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "go.mod",
+        "sha256": "sha256:36ceead913a47296cdab8ce59024574f2c45ac04e90bc64393927d7cd2bc438e"
+      }
+    ],
+    "state": "declared-but-unverified",
+    "suite_command": null,
+    "tool_evidence": {
+      "blocker": "client/session/language-server capability must be probed per registry evidence tier",
+      "resolved_path": null,
+      "tool": "client-native-lsp"
+    },
+    "working_directory": "."
+  },
+  {
+    "acceptance": "repository-owned recipe exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile _go-check",
+    "command_sha256": "sha256:6fa3f7926e662f782bc59afec03a638dfd4245fc63f4c7f59b7063b08505f404",
+    "does_not_prove": "unselected recipes, external side effects, or unasserted behavior",
+    "id": "just-.-_go-check",
+    "last_exercised": null,
+    "match": "**/*",
+    "negative_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "__verification_surface_impossible__"
+    ],
+    "pass_proves": "the declared Just recipe _go-check completed for its mapped behavior",
+    "positive_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "_go-check"
+    ],
+    "promotion_probe": "run in an authorized disposable isolation boundary and attach evidence",
+    "requires_tests_run": true,
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "Justfile",
+        "sha256": "sha256:83d321000f6e779fd2fcd7b6d8ecf4314d480e742d1d468d424966ad1428f229"
+      }
+    ],
+    "state": "runnable",
+    "suite_command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile _go-check",
+    "tool_evidence": {
+      "binary_sha256": "sha256:ede4c3c436a040a17b911af87a3654135f9180111377327c123bb559b0f9dbc0",
+      "execution_policy": "external isolated receipt only; discovery never runs Just",
+      "resolved_path": "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "tool": "just",
+      "version_probe": "just:/opt/homebrew/Cellar/just/1.59.0/bin/just:just 1.59.0:rc=0"
+    },
+    "working_directory": "."
+  },
+  {
+    "acceptance": "repository-owned recipe exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile _web-check",
+    "command_sha256": "sha256:91361f68f6a60424921c9c90d9d10f01c5b077d674153a1a2c682de536a08559",
+    "does_not_prove": "unselected recipes, external side effects, or unasserted behavior",
+    "id": "just-.-_web-check",
+    "last_exercised": null,
+    "match": "**/*",
+    "negative_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "__verification_surface_impossible__"
+    ],
+    "pass_proves": "the declared Just recipe _web-check completed for its mapped behavior",
+    "positive_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "_web-check"
+    ],
+    "promotion_probe": "run in an authorized disposable isolation boundary and attach evidence",
+    "requires_tests_run": true,
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "Justfile",
+        "sha256": "sha256:83d321000f6e779fd2fcd7b6d8ecf4314d480e742d1d468d424966ad1428f229"
+      }
+    ],
+    "state": "runnable",
+    "suite_command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile _web-check",
+    "tool_evidence": {
+      "binary_sha256": "sha256:ede4c3c436a040a17b911af87a3654135f9180111377327c123bb559b0f9dbc0",
+      "execution_policy": "external isolated receipt only; discovery never runs Just",
+      "resolved_path": "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "tool": "just",
+      "version_probe": "just:/opt/homebrew/Cellar/just/1.59.0/bin/just:just 1.59.0:rc=0"
+    },
+    "working_directory": "."
+  },
+  {
+    "acceptance": "repository-owned recipe exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile agent-check",
+    "command_sha256": "sha256:37d0973311b3e5d834d789cb359c80b668e322d54866ee5bc584cbc09774da80",
+    "does_not_prove": "unselected recipes, external side effects, or unasserted behavior",
+    "id": "just-.-agent-check",
+    "last_exercised": null,
+    "match": "**/*",
+    "negative_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "__verification_surface_impossible__"
+    ],
+    "pass_proves": "the declared Just recipe agent-check completed for its mapped behavior",
+    "positive_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "agent-check"
+    ],
+    "promotion_probe": "run in an authorized disposable isolation boundary and attach evidence",
+    "requires_tests_run": true,
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "Justfile",
+        "sha256": "sha256:83d321000f6e779fd2fcd7b6d8ecf4314d480e742d1d468d424966ad1428f229"
+      }
+    ],
+    "state": "runnable",
+    "suite_command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile agent-check",
+    "tool_evidence": {
+      "binary_sha256": "sha256:ede4c3c436a040a17b911af87a3654135f9180111377327c123bb559b0f9dbc0",
+      "execution_policy": "external isolated receipt only; discovery never runs Just",
+      "resolved_path": "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "tool": "just",
+      "version_probe": "just:/opt/homebrew/Cellar/just/1.59.0/bin/just:just 1.59.0:rc=0"
+    },
+    "working_directory": "."
+  },
+  {
+    "acceptance": "repository-owned recipe exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile check",
+    "command_sha256": "sha256:a55bd11f97a35c8ce841cee7de423a8bcd022305db6d638a179b9690c4fe8a86",
+    "does_not_prove": "unselected recipes, external side effects, or unasserted behavior",
+    "id": "just-.-check",
+    "last_exercised": null,
+    "match": "**/*",
+    "negative_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "__verification_surface_impossible__"
+    ],
+    "pass_proves": "the declared Just recipe check completed for its mapped behavior",
+    "positive_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "check"
+    ],
+    "promotion_probe": "run in an authorized disposable isolation boundary and attach evidence",
+    "requires_tests_run": true,
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "Justfile",
+        "sha256": "sha256:83d321000f6e779fd2fcd7b6d8ecf4314d480e742d1d468d424966ad1428f229"
+      }
+    ],
+    "state": "runnable",
+    "suite_command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile check",
+    "tool_evidence": {
+      "binary_sha256": "sha256:ede4c3c436a040a17b911af87a3654135f9180111377327c123bb559b0f9dbc0",
+      "execution_policy": "external isolated receipt only; discovery never runs Just",
+      "resolved_path": "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "tool": "just",
+      "version_probe": "just:/opt/homebrew/Cellar/just/1.59.0/bin/just:just 1.59.0:rc=0"
+    },
+    "working_directory": "."
+  },
+  {
+    "acceptance": "repository-owned recipe exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile demo-check",
+    "command_sha256": "sha256:99f6f315927bb0d3c195d981c60d9d1cfccd91ee81310dc81c1c69789e9aa55b",
+    "does_not_prove": "unselected recipes, external side effects, or unasserted behavior",
+    "id": "just-.-demo-check",
+    "last_exercised": null,
+    "match": "**/*",
+    "negative_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "__verification_surface_impossible__"
+    ],
+    "pass_proves": "the declared Just recipe demo-check completed for its mapped behavior",
+    "positive_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "demo-check"
+    ],
+    "promotion_probe": "run in an authorized disposable isolation boundary and attach evidence",
+    "requires_tests_run": true,
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "Justfile",
+        "sha256": "sha256:83d321000f6e779fd2fcd7b6d8ecf4314d480e742d1d468d424966ad1428f229"
+      }
+    ],
+    "state": "runnable",
+    "suite_command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile demo-check",
+    "tool_evidence": {
+      "binary_sha256": "sha256:ede4c3c436a040a17b911af87a3654135f9180111377327c123bb559b0f9dbc0",
+      "execution_policy": "external isolated receipt only; discovery never runs Just",
+      "resolved_path": "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "tool": "just",
+      "version_probe": "just:/opt/homebrew/Cellar/just/1.59.0/bin/just:just 1.59.0:rc=0"
+    },
+    "working_directory": "."
+  },
+  {
+    "acceptance": "repository-owned recipe exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile lint",
+    "command_sha256": "sha256:a97bd1fc94456b8b1c944932d086bfd40f13530ef742cb89018002f5a156a1e4",
+    "does_not_prove": "unselected recipes, external side effects, or unasserted behavior",
+    "id": "just-.-lint",
+    "last_exercised": null,
+    "match": "**/*",
+    "negative_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "__verification_surface_impossible__"
+    ],
+    "pass_proves": "the declared Just recipe lint completed for its mapped behavior",
+    "positive_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "lint"
+    ],
+    "promotion_probe": "run in an authorized disposable isolation boundary and attach evidence",
+    "requires_tests_run": true,
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "Justfile",
+        "sha256": "sha256:83d321000f6e779fd2fcd7b6d8ecf4314d480e742d1d468d424966ad1428f229"
+      }
+    ],
+    "state": "runnable",
+    "suite_command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile lint",
+    "tool_evidence": {
+      "binary_sha256": "sha256:ede4c3c436a040a17b911af87a3654135f9180111377327c123bb559b0f9dbc0",
+      "execution_policy": "external isolated receipt only; discovery never runs Just",
+      "resolved_path": "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "tool": "just",
+      "version_probe": "just:/opt/homebrew/Cellar/just/1.59.0/bin/just:just 1.59.0:rc=0"
+    },
+    "working_directory": "."
+  },
+  {
+    "acceptance": "repository-owned recipe exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile release-check",
+    "command_sha256": "sha256:79824a3ffaa6dfd165c575fb8ea3996b243c7856d561b90c7d03943396880b36",
+    "does_not_prove": "unselected recipes, external side effects, or unasserted behavior",
+    "id": "just-.-release-check",
+    "last_exercised": "2026-12-11T11:19:41Z",
+    "match": "**/*",
+    "negative_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "__verification_surface_impossible__"
+    ],
+    "pass_proves": "the declared Just recipe release-check completed for its mapped behavior",
+    "positive_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "release-check"
+    ],
+    "promotion_probe": "run in an authorized disposable isolation boundary and attach evidence",
+    "requires_tests_run": true,
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "Justfile",
+        "sha256": "sha256:83d321000f6e779fd2fcd7b6d8ecf4314d480e742d1d468d424966ad1428f229"
+      }
+    ],
+    "state": "discriminating",
+    "suite_command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile release-check",
+    "tool_evidence": {
+      "binary_sha256": "sha256:ede4c3c436a040a17b911af87a3654135f9180111377327c123bb559b0f9dbc0",
+      "execution_policy": "external isolated receipt only; discovery never runs Just",
+      "exercise": {
+        "isolation": {
+          "disposable_copy": true,
+          "isolated_home": true,
+          "network": "disabled",
+          "project_path": "/private/tmp/infracairn-harness-validation.FPg2SRQq",
+          "sandbox": "/usr/bin/sandbox-exec",
+          "working_directory": "."
+        },
+        "negative_argv": [
+          "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+          "--justfile",
+          "Justfile",
+          "__verification_surface_impossible__"
+        ],
+        "negative_exit": 1,
+        "negative_raw_sha256": "sha256:0823fcaf591a432a7b8634b9599933de5b1d9097215dd94f9d867cc79d43fafd",
+        "negative_tests_run": 0,
+        "positive_argv": [
+          "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+          "--justfile",
+          "Justfile",
+          "release-check"
+        ],
+        "positive_exit": 0,
+        "positive_raw_sha256": "sha256:e587a0f10634153926b87178e976ecacff11745409f105f8b10633193c13894a",
+        "positive_tests_run": 50,
+        "producer_sha256": "sha256:b551d95741ba6abc62a15be1cb4d8237d8a70a363ffedc537ba5acbfcd983dc0",
+        "receipt_path": ".ai/harness/state/verification-evidence/just-.-release-check.json",
+        "receipt_sha256": "sha256:1ca4315e912ba8c4db03fc400ef63282015a72aeafb10b2c04b5171bf7e9cd2f"
+      },
+      "resolved_path": "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "tool": "just",
+      "version_probe": "just:/opt/homebrew/Cellar/just/1.59.0/bin/just:just 1.59.0:rc=0"
+    },
+    "working_directory": "."
+  },
+  {
+    "acceptance": "repository-owned recipe exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile verify",
+    "command_sha256": "sha256:01ec440322ddaece2172c7d5c4fa0962fae9b28d17fc308f9cac2f5406831b09",
+    "does_not_prove": "unselected recipes, external side effects, or unasserted behavior",
+    "id": "just-.-verify",
+    "last_exercised": null,
+    "match": "**/*",
+    "negative_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "__verification_surface_impossible__"
+    ],
+    "pass_proves": "the declared Just recipe verify completed for its mapped behavior",
+    "positive_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "verify"
+    ],
+    "promotion_probe": "run in an authorized disposable isolation boundary and attach evidence",
+    "requires_tests_run": true,
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "Justfile",
+        "sha256": "sha256:83d321000f6e779fd2fcd7b6d8ecf4314d480e742d1d468d424966ad1428f229"
+      }
+    ],
+    "state": "runnable",
+    "suite_command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile verify",
+    "tool_evidence": {
+      "binary_sha256": "sha256:ede4c3c436a040a17b911af87a3654135f9180111377327c123bb559b0f9dbc0",
+      "execution_policy": "external isolated receipt only; discovery never runs Just",
+      "resolved_path": "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "tool": "just",
+      "version_probe": "just:/opt/homebrew/Cellar/just/1.59.0/bin/just:just 1.59.0:rc=0"
+    },
+    "working_directory": "."
+  },
+  {
+    "acceptance": "repository-owned recipe exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile verify-storage",
+    "command_sha256": "sha256:96d654d2e3abf51b3503c21932f2249692f1df6e8e2364b9e1e15a293b453bbf",
+    "does_not_prove": "unselected recipes, external side effects, or unasserted behavior",
+    "id": "just-.-verify-storage",
+    "last_exercised": null,
+    "match": "**/*",
+    "negative_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "__verification_surface_impossible__"
+    ],
+    "pass_proves": "the declared Just recipe verify-storage completed for its mapped behavior",
+    "positive_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "verify-storage"
+    ],
+    "promotion_probe": "run in an authorized disposable isolation boundary and attach evidence",
+    "requires_tests_run": true,
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "Justfile",
+        "sha256": "sha256:83d321000f6e779fd2fcd7b6d8ecf4314d480e742d1d468d424966ad1428f229"
+      }
+    ],
+    "state": "runnable",
+    "suite_command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile verify-storage",
+    "tool_evidence": {
+      "binary_sha256": "sha256:ede4c3c436a040a17b911af87a3654135f9180111377327c123bb559b0f9dbc0",
+      "execution_policy": "external isolated receipt only; discovery never runs Just",
+      "resolved_path": "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "tool": "just",
+      "version_probe": "just:/opt/homebrew/Cellar/just/1.59.0/bin/just:just 1.59.0:rc=0"
+    },
+    "working_directory": "."
+  },
+  {
+    "acceptance": "repository-owned recipe exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile web-live-test",
+    "command_sha256": "sha256:14a358b7547a6836583eb0dad51d8c91565eaa1b67138a333b7ab0e288f927c2",
+    "does_not_prove": "unselected recipes, external side effects, or unasserted behavior",
+    "id": "just-.-web-live-test",
+    "last_exercised": null,
+    "match": "**/*",
+    "negative_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "__verification_surface_impossible__"
+    ],
+    "pass_proves": "the declared Just recipe web-live-test completed for its mapped behavior",
+    "positive_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "web-live-test"
+    ],
+    "promotion_probe": "run in an authorized disposable isolation boundary and attach evidence",
+    "requires_tests_run": true,
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "Justfile",
+        "sha256": "sha256:83d321000f6e779fd2fcd7b6d8ecf4314d480e742d1d468d424966ad1428f229"
+      }
+    ],
+    "state": "runnable",
+    "suite_command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile web-live-test",
+    "tool_evidence": {
+      "binary_sha256": "sha256:ede4c3c436a040a17b911af87a3654135f9180111377327c123bb559b0f9dbc0",
+      "execution_policy": "external isolated receipt only; discovery never runs Just",
+      "resolved_path": "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "tool": "just",
+      "version_probe": "just:/opt/homebrew/Cellar/just/1.59.0/bin/just:just 1.59.0:rc=0"
+    },
+    "working_directory": "."
+  },
+  {
+    "acceptance": "repository-owned recipe exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile web-test",
+    "command_sha256": "sha256:5f38a3c75f672d476b68228db396a415a3e91e4d0bc834ded9cbcbdcd95ac433",
+    "does_not_prove": "unselected recipes, external side effects, or unasserted behavior",
+    "id": "just-.-web-test",
+    "last_exercised": null,
+    "match": "**/*",
+    "negative_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "__verification_surface_impossible__"
+    ],
+    "pass_proves": "the declared Just recipe web-test completed for its mapped behavior",
+    "positive_argv": [
+      "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "--justfile",
+      "Justfile",
+      "web-test"
+    ],
+    "promotion_probe": "run in an authorized disposable isolation boundary and attach evidence",
+    "requires_tests_run": true,
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "Justfile",
+        "sha256": "sha256:83d321000f6e779fd2fcd7b6d8ecf4314d480e742d1d468d424966ad1428f229"
+      }
+    ],
+    "state": "runnable",
+    "suite_command": "/opt/homebrew/Cellar/just/1.59.0/bin/just --justfile Justfile web-test",
+    "tool_evidence": {
+      "binary_sha256": "sha256:ede4c3c436a040a17b911af87a3654135f9180111377327c123bb559b0f9dbc0",
+      "execution_policy": "external isolated receipt only; discovery never runs Just",
+      "resolved_path": "/opt/homebrew/Cellar/just/1.59.0/bin/just",
+      "tool": "just",
+      "version_probe": "just:/opt/homebrew/Cellar/just/1.59.0/bin/just:just 1.59.0:rc=0"
+    },
+    "working_directory": "."
+  },
+  {
+    "acceptance": "declared package script exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/lib/node_modules/npm/bin/npm-cli.js run check",
+    "command_sha256": "sha256:ba7db011283f9137b1b7713b944384ad38aaf9c43f7f54955beb8da12a610182",
+    "does_not_prove": "implicit dependency installation, other scripts, or unasserted runtime behavior",
+    "id": "package-web-check",
+    "last_exercised": null,
+    "match": "web/**",
+    "pass_proves": "the repository package script check completed",
+    "positive_argv": [
+      "/opt/homebrew/lib/node_modules/npm/bin/npm-cli.js",
+      "run",
+      "check"
+    ],
+    "promotion_probe": "run without implicit installation in an authorized disposable isolation boundary and attach evidence",
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "web/package.json",
+        "sha256": "sha256:90af1d3eca3bcd6964511360bcb5c57e97aa4f92901fbf3737b0c566e968a64d"
+      }
+    ],
+    "state": "runnable",
+    "suite_command": "/opt/homebrew/lib/node_modules/npm/bin/npm-cli.js run check",
+    "tool_evidence": {
+      "binary_sha256": "sha256:8e5f6f3429f8cdbe693cdc29904e9d5a7b127a494bd15c804bd54c7403bfcbe7",
+      "execution_policy": "external isolated receipt only; discovery never runs package scripts",
+      "resolved_path": "/opt/homebrew/lib/node_modules/npm/bin/npm-cli.js",
+      "tool": "npm",
+      "version_probe": "npm:/opt/homebrew/lib/node_modules/npm/bin/npm-cli.js:11.21.3:rc=0"
+    },
+    "working_directory": "web"
+  },
+  {
+    "acceptance": "declared package script exits zero without contradictory output",
+    "ci_authority": "ci",
+    "ci_command": "just check",
+    "ci_relation": "drift",
+    "command": "/opt/homebrew/lib/node_modules/npm/bin/npm-cli.js run test",
+    "command_sha256": "sha256:c95b1b89e3223f65c63158d28c28daa76b2481e15d94a9995a001e714c11169b",
+    "does_not_prove": "implicit dependency installation, other scripts, or unasserted runtime behavior",
+    "id": "package-web-test",
+    "last_exercised": null,
+    "match": "web/**",
+    "pass_proves": "the repository package script test completed",
+    "positive_argv": [
+      "/opt/homebrew/lib/node_modules/npm/bin/npm-cli.js",
+      "run",
+      "test"
+    ],
+    "promotion_probe": "run without implicit installation in an authorized disposable isolation boundary and attach evidence",
+    "single_test_template": null,
+    "source_evidence": [
+      {
+        "path": "web/package.json",
+        "sha256": "sha256:90af1d3eca3bcd6964511360bcb5c57e97aa4f92901fbf3737b0c566e968a64d"
+      }
+    ],
+    "state": "runnable",
+    "suite_command": "/opt/homebrew/lib/node_modules/npm/bin/npm-cli.js run test",
+    "tool_evidence": {
+      "binary_sha256": "sha256:8e5f6f3429f8cdbe693cdc29904e9d5a7b127a494bd15c804bd54c7403bfcbe7",
+      "execution_policy": "external isolated receipt only; discovery never runs package scripts",
+      "resolved_path": "/opt/homebrew/lib/node_modules/npm/bin/npm-cli.js",
+      "tool": "npm",
+      "version_probe": "npm:/opt/homebrew/lib/node_modules/npm/bin/npm-cli.js:11.21.3:rc=0"
+    },
+    "working_directory": "web"
+  }
+],
+  "consumers": [
+  {
+    "claim_ceiling": "pointer emitted; runtime arrival remains bounded by the selected surface evidence",
+    "client": "claude",
+    "evidence": "CURRENT-TEMPLATE_BINARY-CATEGORY-PROVEN",
+    "pointer_kind": "private-rule",
+    "pointer_path": ".claude/rules/cbharness-verification-surface.md",
+    "present": true
+  },
+  {
+    "claim_ceiling": "pointer emitted; runtime arrival remains bounded by the selected surface evidence",
+    "client": "cursor",
+    "evidence": "DOCS-CONFIRMED_BINARY-UNVERIFIED",
+    "pointer_kind": "shared-entry",
+    "pointer_path": "AGENTS.md",
+    "present": true
+  },
+  {
+    "claim_ceiling": "pointer emitted; runtime arrival remains bounded by the selected surface evidence",
+    "client": "codex",
+    "evidence": "CURRENT-TEMPLATE_BINARY-UNVERIFIED",
+    "pointer_kind": "shared-entry",
+    "pointer_path": "AGENTS.md",
+    "present": true
+  },
+  {
+    "claim_ceiling": "pointer emitted; runtime arrival remains bounded by the selected surface evidence",
+    "client": "copilot",
+    "evidence": "DOCS-AND-BINARY-PROVEN",
+    "pointer_kind": "shared-entry",
+    "pointer_path": "AGENTS.md",
+    "present": true
+  },
+  {
+    "claim_ceiling": "pointer emitted; runtime arrival remains bounded by the selected surface evidence",
+    "client": "omp",
+    "evidence": "CURRENT-TEMPLATE_BINARY-UNVERIFIED",
+    "pointer_kind": "shared-entry",
+    "pointer_path": "AGENTS.md",
+    "present": true
+  },
+  {
+    "claim_ceiling": "pointer emitted; runtime arrival remains bounded by the selected surface evidence",
+    "client": "pi",
+    "evidence": "BINARY-PROVEN",
+    "pointer_kind": "shared-entry",
+    "pointer_path": "AGENTS.md",
+    "present": true
+  },
+  {
+    "claim_ceiling": "pointer emitted; runtime arrival remains bounded by the selected surface evidence",
+    "client": "antigravity",
+    "evidence": "BINARY-PROVEN",
+    "pointer_kind": "private-rule",
+    "pointer_path": ".agents/rules/cbharness-verification-surface.md",
+    "present": true
+  },
+  {
+    "claim_ceiling": "pointer emitted; runtime arrival remains bounded by the selected surface evidence",
+    "client": "opencode",
+    "evidence": "DOCS-AND-SOURCE-CONFIRMED",
+    "pointer_kind": "shared-entry",
+    "pointer_path": "AGENTS.md",
+    "present": true
+  }
+],
+  "shards": []
+}

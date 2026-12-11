@@ -167,7 +167,7 @@ def run() -> None:
     binary = ROOT / "build" / "infracairn"
     assets = ROOT / "web" / "dist"
     if not binary.is_file() or not (assets / "index.html").is_file():
-        raise RuntimeError("Run make build before the authenticated browser test.")
+        raise RuntimeError("Run just build before the authenticated browser test.")
     port = local_port()
     origin = f"http://127.0.0.1:{port}"
     with tempfile.TemporaryDirectory(prefix="infracairn-auth-browser-") as directory:

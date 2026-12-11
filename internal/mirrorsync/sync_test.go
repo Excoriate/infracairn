@@ -112,7 +112,7 @@ func (f signedFixture) upstream(t *testing.T, behavior string) (*httptest.Server
 				<-r.Context().Done()
 				return
 			}
-			json.NewEncoder(w).Encode(map[string]string{"providers.v1": "/v1/providers"})
+			_ = json.NewEncoder(w).Encode(map[string]string{"providers.v1": "/v1/providers"})
 		case r.Host == "registry.example.com" && r.URL.Path == metadataPath+"/versions":
 			if behavior == "unavailable" {
 				w.WriteHeader(http.StatusServiceUnavailable)
@@ -124,7 +124,7 @@ func (f signedFixture) upstream(t *testing.T, behavior string) (*httptest.Server
 			}
 			// The provider protocol allows the index to omit protocols and
 			// platforms, so rely on package metadata for both in this fixture.
-			json.NewEncoder(w).Encode(map[string]any{"versions": []map[string]string{{"version": version}}})
+			_ = json.NewEncoder(w).Encode(map[string]any{"versions": []map[string]string{{"version": version}}})
 		case r.Host == "registry.example.com" && strings.HasPrefix(r.URL.Path, metadataPath+"/1.2.3/download/"):
 			parts := strings.Split(r.URL.Path, "/")
 			target := Target{OS: parts[len(parts)-2], Arch: parts[len(parts)-1]}
@@ -149,18 +149,18 @@ func (f signedFixture) upstream(t *testing.T, behavior string) (*httptest.Server
 				metadata.Arch = "s390x"
 			}
 			metadata.SigningKeys.Public = []upstreamKey{f.key}
-			json.NewEncoder(w).Encode(metadata)
+			_ = json.NewEncoder(w).Encode(metadata)
 		case r.Host == "assets.example.com" && strings.HasPrefix(r.URL.Path, archivePath):
 			resource := strings.TrimPrefix(r.URL.Path, archivePath)
 			switch {
 			case resource == "sums":
-				w.Write(f.sums)
+				_, _ = w.Write(f.sums)
 			case resource == "sig":
 				if behavior == "bad-signature" {
-					w.Write([]byte("invalid detached signature"))
+					_, _ = w.Write([]byte("invalid detached signature"))
 					return
 				}
-				w.Write(f.sig)
+				_, _ = w.Write(f.sig)
 			case strings.HasPrefix(resource, "redirect-"):
 				if behavior == "bad-redirect" {
 					http.Redirect(w, r, fixtureAssets+"/unapproved/file?fixture=secret-cdn-value", http.StatusFound)
@@ -169,10 +169,10 @@ func (f signedFixture) upstream(t *testing.T, behavior string) (*httptest.Server
 				http.Redirect(w, r, archivePath+strings.TrimPrefix(resource, "redirect-"), http.StatusFound)
 			default:
 				if behavior == "tampered-archive" || behavior == "wrong-signed-entry" {
-					w.Write([]byte("modified archive"))
+					_, _ = w.Write([]byte("modified archive"))
 					return
 				}
-				w.Write(f.archives[resource])
+				_, _ = w.Write(f.archives[resource])
 			}
 		default:
 			disallowed.Add(1)

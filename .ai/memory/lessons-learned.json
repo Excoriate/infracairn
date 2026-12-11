@@ -1,0 +1,42 @@
+[
+  {
+    "id": "LL-001",
+    "scope": [
+      "web/src/**",
+      "web/tests/**"
+    ],
+    "category": "error-pattern",
+    "severity": "high",
+    "confidence": "validated",
+    "summary": "A provider schema select widened Chromium's 320px viewport on hosted CI.",
+    "root_cause": "The provider layout retained implicit child minimum sizing; wider viewport and other browser runs did not expose it.",
+    "fix": "Keep the narrow viewport browser fixture and check actual document overflow after editing provider schema dimensions.",
+    "references": [
+      "web/src/styles.css",
+      "web/tests/fixture.spec.ts"
+    ],
+    "added": "2026-12-11",
+    "last_validated": "2026-12-11",
+    "task_origin": "a4c0e30"
+  },
+  {
+    "id": "LL-002",
+    "scope": [
+      "demo/**",
+      "examples/**"
+    ],
+    "category": "tool-gotcha",
+    "severity": "high",
+    "confidence": "validated",
+    "summary": "A signal during subprocess creation could skip demo cleanup.",
+    "root_cause": "The signal can arrive before the child reference becomes visible to the caller.",
+    "fix": "Keep the process owner and its signal-deferral witness together; test the interruption with a disposable child.",
+    "references": [
+      "demo/run.py",
+      "demo/test_run.py"
+    ],
+    "added": "2026-12-11",
+    "last_validated": "2026-12-11",
+    "task_origin": "a4c0e30"
+  }
+]

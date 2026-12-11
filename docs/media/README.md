@@ -18,14 +18,14 @@ The 39-second recording is silent and uses VP9 WebM at 1440 × 900. The demo val
 
 ## Reproduce the demo
 
-From the repository root, run `make demo` to build and start the seeded registry. The command prints a loopback URL. Stop it with Ctrl+C to discard the fixture data.
+From the repository root, run `just demo` to build and start the seeded registry. The command prints a loopback URL. Stop it with Ctrl+C to discard the fixture data.
 
 To capture the tour from a built checkout, use Playwright's Chromium and recording dependencies:
 
 ```sh
-make build
-make browser
-python3 demo/run.py --port 8080 --capture docs/media
+just build
+just browser
+python3 demo/run.py --port 8085 --capture docs/media
 ```
 
 Set `CHROME_PATH` to use an installed Chromium binary. The capture still uses Playwright's recording encoder. Browser requests stay within the demo registry origin.

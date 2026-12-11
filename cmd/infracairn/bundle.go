@@ -501,7 +501,7 @@ func openRegularBundleFile(path string) (*os.File, error) {
 	}
 	opened, err := f.Stat()
 	if err != nil || !os.SameFile(info, opened) {
-		f.Close()
+		_ = f.Close()
 		return nil, bundleUsage("The bundle file changed while opening it. Retry with a stable path.")
 	}
 	return f, nil
@@ -514,8 +514,7 @@ func writeNewBundleFile(path string, write func(*os.File) error) error {
 	}
 	defer os.Remove(f.Name())
 	if err := write(f); err != nil {
-		f.Close()
-		return err
+		return errors.Join(err, f.Close())
 	}
 	if err := errors.Join(f.Sync(), f.Close()); err != nil {
 		return err

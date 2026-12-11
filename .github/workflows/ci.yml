@@ -32,21 +32,21 @@ jobs:
         with:
           node-version: '26.15.0'
           package-manager-cache: false
-      - run: make check
-      - name: Install Chromium
-        working-directory: web
-        run: ./node_modules/.bin/playwright install --with-deps chromium
-      - run: make web-test
-      - run: make web-live-test
-      - run: make demo-check
-      - run: make agent-check
-      - name: Check release and recovery tools
-        run: |
-          python3 -B -m unittest discover -s demo
-          python3 -B -m unittest discover -s release
-          python3 -B -m unittest discover -s integration/artifacts
-          python3 -B -m unittest discover -s integration/backup
-          python3 -B -m unittest discover -s integration -p 'test_oci_wire.py'
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: '1.59.0'
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version-file: .golangci-lint-version
+          install-only: true
+          skip-cache: true
+      - run: just check
+      - name: Install Chromium and operating system dependencies
+        run: just -- browser --with-deps
+      - run: just web-test
+      - name: Exercise live browser, demo, and agent workflows
+        run: just web-live-test demo-check agent-check
+      - run: just release-check
 
   integration:
     name: Stock CLI integration
@@ -66,6 +66,9 @@ jobs:
         with:
           node-version: '26.15.0'
           package-manager-cache: false
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: '1.59.0'
       - name: Install pinned Terraform and OpenTofu archives
         shell: bash
         run: |
@@ -88,10 +91,9 @@ jobs:
           ./terraform version -json
           ./tofu version -json
           printf '%s\n' "$cli_dir" >> "$GITHUB_PATH"
-      - run: make build
-      - run: make integration
+      - run: just build integration
       - name: Cold restore with external networking disabled
-        run: make integration-linux
+        run: just integration-linux
       - name: Rehearse a signed old-state upgrade with stock clients
         run: python3 -B integration/upgrade/linux.py
 
@@ -109,7 +111,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: make verify
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: '1.59.0'
+      - run: just verify
 
   storage:
     name: Cloud storage adapter controls
@@ -125,7 +130,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: make verify-storage
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: '1.59.0'
+      - run: just verify-storage
 
   required:
     name: CI required
@@ -142,4 +150,5 @@ jobs:
         shell: bash
         env:
           JOB_RESULTS: ${{ toJSON(needs) }}
-        run: jq -e 'type == "object" and length > 0 and all(.[]; .result == "success")' <<<"$JOB_RESULTS"
+        run: |
+          jq -e 'type == "object" and keys == ["checks", "formal", "integration", "storage"] and all(.[]; .result == "success")' <<<"$JOB_RESULTS"

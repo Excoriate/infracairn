@@ -140,7 +140,7 @@ with the SHA-256 of the referenced file.
 | `checks` | Every check name for that profile with `{"result":"pass","observation":"…"}`. Record what was actually observed, including expected refusals. |
 | `record` | Reference to the profile's nonempty `<profile>.log`, including commands and raw results. |
 
-For the formal profile, include the verbatim `make verify` summaries in the
+For the formal profile, include the verbatim `just verify` summaries in the
 raw log. The gate checks their required laws, witnessed traces and mutation
 control results against the commit's verification manifest. The same receipt
 must also link separate runtime correspondence and fault observations.

@@ -3,7 +3,7 @@ import { RequestError, errorMessage, jsonBody, request, useResource } from "./ap
 import type { ProfileBlock } from "./api"
 import { CodeCopy, Loading, Message, RequestFailure, SourceRef, Status, Time } from "./components"
 import { ModuleContract } from "./contract"
-import { can, coordinate, exactAddress, kindLabel, releaseURL, safeLink, versionQuery } from "./model"
+import { can, coordinate, exactAddress, kindLabel, previousPublishedRelease, releaseURL, safeLink, versionQuery } from "./model"
 import type { Change, Identity, Release, TestEvidence } from "./model"
 import { Link, useNavigation } from "./navigation"
 import { ReleaseMarkdown } from "./release-markdown"
@@ -189,11 +189,8 @@ function Compare({ release, related, loadingVersions, versionError, retryVersion
 }) {
   const { location, navigate } = useNavigation()
   const otherVersions = related.filter((item) => item.id !== release.id)
-  const selectedPosition = related.findIndex((choice) => choice.id === release.id)
-  const earlier = selectedPosition === -1
-    ? undefined : related.slice(selectedPosition + 1).find((candidate) => candidate.state === "active")
   const requested = location.query.get("before")
-  const before = requested ? otherVersions.find((choice) => choice.id === requested) : earlier
+  const before = requested ? otherVersions.find((choice) => choice.id === requested) : previousPublishedRelease(related, release.id)
   const baseline = before?.id
   useEffect(() => {
     if (!requested && baseline) {
@@ -204,8 +201,8 @@ function Compare({ release, related, loadingVersions, versionError, retryVersion
   const result = useResource<{ changes: Change[] }>(before && `/api/v1/compare?${new URLSearchParams({ before: before.id, after: release.id })}`, retry)
   const findings = result.data?.changes ?? []
   const breaking = findings.filter((change) => change.severity === "breaking").length
-  return <section>
-    <div className="section-lead"><h2>Compare releases</h2><p>Source-level changes between two exact versions. Compatibility evidence is tied to individual runs.</p></div>
+  return <section className="compare-workspace">
+    <div className="section-lead"><h2>Compare releases</h2><p>Inspect contract changes between exact versions. Use compatibility evidence to check individual test runs.</p></div>
     {loadingVersions ? <Loading>Loading comparison versions…</Loading> : versionError
       ? <RequestFailure error={versionError} retry={retryVersions} />
       : <>
@@ -223,7 +220,10 @@ function Compare({ release, related, loadingVersions, versionError, retryVersion
       {result.error && <RequestFailure error={result.error} retry={() => setRetry(retry + 1)} />}
       {result.data && !findings.length && <Message title="No supported contract change detected"><p>Static analysis does not determine compatibility for every configuration.</p></Message>}
       {result.data && findings.length > 0 && <div className="changes reveal">
-        <p className="compare-consequence">{breaking ? `${breaking} potentially breaking ${breaking === 1 ? "change" : "changes"}` : `${findings.length} ${findings.length === 1 ? "change" : "changes"} to review`}</p>
+        <div className="changes__head">
+          <h3 className="compare-consequence">{breaking ? `${breaking} potentially breaking ${breaking === 1 ? "change" : "changes"}` : `${findings.length} ${findings.length === 1 ? "change" : "changes"} to review`}</h3>
+          <Link href={`${releaseURL(release.id)}?tab=evidence`} stay>Review compatibility evidence <span aria-hidden="true">↗</span></Link>
+        </div>
         <div className="changes__list">{findings.map((change, index) => <details className="contract-record change-record" key={`${change.kind}:${change.subject}:${index}`}>
           <summary><span><code>{change.subject}</code><span>{change.message}</span></span><Status tone={change.severity === "breaking" ? "danger" : change.severity === "review" ? "warning" : "neutral"}>{change.severity === "breaking" ? "Potential break" : change.severity === "review" ? "Review" : "Additive"}</Status></summary>
           <div className="contract-record__body change-record__locations">
@@ -239,7 +239,6 @@ function Compare({ release, related, loadingVersions, versionError, retryVersion
             </div>
           </div>
         </details>)}</div>
-        <Link href={`${releaseURL(release.id)}?tab=evidence`} stay>Review compatibility evidence →</Link>
       </div>}
       </>}
     </>}

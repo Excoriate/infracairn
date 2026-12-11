@@ -41,7 +41,7 @@ def checked(args, *, cwd=ROOT, timeout=180, env=None) -> bytes:
 
 
 def build(source: Path, binary: Path, version: str) -> None:
-    env = os.environ | {"GOTOOLCHAIN": "go1.26.12", "CGO_ENABLED": "0", "GOOS": "linux", "GOARCH": "amd64"}
+    env = os.environ | {"GOTOOLCHAIN": "go1.27.5", "CGO_ENABLED": "0", "GOOS": "linux", "GOARCH": "amd64"}
     checked(["go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false", "-ldflags", f"-X {BUILD}={version}",
              "-o", str(binary), "./cmd/infracairn"], cwd=source, env=env)
 

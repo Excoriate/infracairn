@@ -18,7 +18,7 @@ evidence supports. An inspection request grants no approval or publication
 authority. Use the organization's normal secret mechanism for a token and
 keep the token out of prompts and logs.
 
-From this repository, `make build-go` followed by
+From this repository, `just build-go` followed by
 `python3 skills/infracairn/tests/test_workflow.py build/infracairn` runs the
 end-to-end skill command fixture. It starts and stops an isolated local
 registry, checks read visibility and compares two actual immutable uploads.

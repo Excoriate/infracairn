@@ -191,7 +191,7 @@ func (s *verifiedStore) Put(ctx context.Context, digest string, data io.Reader, 
 	if err != nil {
 		return err
 	}
-	defer staged.Close()
+	defer func() { _ = staged.Close() }()
 	if err := verifyCopy(ctx, staged, data, digest, size, size); err != nil {
 		return err
 	}
@@ -219,11 +219,11 @@ func (s *verifiedStore) Open(ctx context.Context, digest string) (io.ReadCloser,
 		return nil, err
 	}
 	if err := s.verifyStored(ctx, staged, key, digest, -1); err != nil {
-		staged.Close()
+		_ = staged.Close()
 		return nil, fmt.Errorf("open verified blob: %w", err)
 	}
 	if _, err := staged.Seek(0, io.SeekStart); err != nil {
-		staged.Close()
+		_ = staged.Close()
 		return nil, fmt.Errorf("rewind verified blob: %w", err)
 	}
 	return staged, nil

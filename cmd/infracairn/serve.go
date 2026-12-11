@@ -216,7 +216,7 @@ func serve(ctx context.Context, args []string) error {
 		if !errors.Is(err, http.ErrServerClosed) {
 			stopRun()
 			if vcsResult != nil {
-				<-vcsResult
+				_ = <-vcsResult
 			}
 			return fmt.Errorf("serve: %w", err)
 		}
@@ -238,7 +238,7 @@ func serve(ctx context.Context, args []string) error {
 	}
 	stopRun()
 	if vcsResult != nil {
-		<-vcsResult
+		_ = <-vcsResult
 	}
 	return nil
 }

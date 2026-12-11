@@ -350,7 +350,7 @@ def main() -> int:
             else:
                 build = subprocess.run(["go", "build", "-mod=readonly", "-trimpath", "-o", str(binary),
                                         "./cmd/infracairn"], cwd=ROOT, stdin=subprocess.DEVNULL, check=False,
-                                       env=os.environ | {"GOTOOLCHAIN": "go1.26.12", "CGO_ENABLED": "0"}, timeout=180)
+                                       env=os.environ | {"GOTOOLCHAIN": "go1.27.5", "CGO_ENABLED": "0"}, timeout=180)
                 require(build.returncode == 0, "could not build the registry")
             docker = Docker()
             result = verify_fixture(binary, root, args.destination, docker, cleanup)

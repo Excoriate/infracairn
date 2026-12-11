@@ -26,3 +26,7 @@
 /.design/.snapshots/
 /build/
 __pycache__/
+
+# Harness context packs and task scratch
+.ai/harness/context/repomix-*
+.ai/tasks/

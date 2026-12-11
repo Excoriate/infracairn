@@ -16,7 +16,12 @@ import (
 	"github.com/Excoriate/infracairn/internal/catalog"
 )
 
-const maxResponse = 16 << 20
+const (
+	maxResponse        = 16 << 20
+	maxProblemResponse = 16 << 10
+)
+
+var errResponseMediaType = errors.New("registry response is not application/json")
 
 type apiClient struct {
 	origin *url.URL
@@ -117,26 +122,27 @@ func (c *apiClient) execute(ctx context.Context, call invocation) (any, *failure
 	}
 	defer resp.Body.Close()
 
+	contentType := resp.Header.Get("Content-Type")
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		f := httpFailure(resp.StatusCode)
-		f.applyRegistryGuidance(resp, call.path)
+		if value, err := readRegistryJSON(contentType, resp.Body, maxProblemResponse); err == nil {
+			f.applyRegistryGuidance(value, call.path)
+		}
 		if resp.StatusCode >= 500 || resp.StatusCode == http.StatusRequestTimeout ||
 			resp.StatusCode >= 300 && resp.StatusCode < 400 {
 			f = call.uncertain(f)
 		}
 		return nil, f
 	}
-	mediaType, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
-	if err != nil || mediaType != "application/json" {
-		return nil, call.uncertain(&failure{Code: "invalid_response", Message: "Registry response needs an application/json body.", exit: ExitRemote})
-	}
 	limit := call.responseLimit
 	if limit == 0 {
 		limit = maxResponse
 	}
-	body := &io.LimitedReader{R: resp.Body, N: limit + 1}
-	value, err := decodeJSON(body)
-	if err != nil || body.N == 0 || !call.validate(value) || containsToken(value, c.token) {
+	value, err := readRegistryJSON(contentType, resp.Body, limit)
+	if errors.Is(err, errResponseMediaType) {
+		return nil, call.uncertain(&failure{Code: "invalid_response", Message: "Registry response needs an application/json body.", exit: ExitRemote})
+	}
+	if err != nil || !call.validate(value) || containsToken(value, c.token) {
 		return nil, call.uncertain(&failure{Code: "invalid_response", Message: "Registry response is incomplete or does not match the command contract.", exit: ExitRemote})
 	}
 	return value, nil
@@ -150,6 +156,22 @@ func (i invocation) uncertain(f *failure) *failure {
 	f.Recovery = i.recovery
 	f.exit = ExitUnavailable
 	return f
+}
+
+func readRegistryJSON(contentType string, body io.Reader, limit int64) (any, error) {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil || mediaType != "application/json" {
+		return nil, errResponseMediaType
+	}
+	bounded := &io.LimitedReader{R: body, N: limit + 1}
+	value, err := decodeJSON(bounded)
+	if err != nil {
+		return nil, err
+	}
+	if bounded.N == 0 {
+		return nil, errors.New("registry JSON exceeds the response limit")
+	}
+	return value, nil
 }
 
 func decodeJSON(r io.Reader) (any, error) {
@@ -270,15 +292,9 @@ func httpFailure(status int) *failure {
 
 // Preserve operator-actionable first-party error distinctions while treating
 // arbitrary server error text as untrusted data.
-func (f *failure) applyRegistryGuidance(resp *http.Response, requestPath string) {
-	mediaType, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
-	if err != nil || mediaType != "application/json" {
-		return
-	}
-	body := &io.LimitedReader{R: resp.Body, N: (16 << 10) + 1}
-	value, err := decodeJSON(body)
+func (f *failure) applyRegistryGuidance(value any, requestPath string) {
 	m, ok := value.(map[string]any)
-	if err != nil || body.N == 0 || !ok {
+	if !ok {
 		return
 	}
 	if requestPath == "/api/v1/status" && f.Status == http.StatusServiceUnavailable {

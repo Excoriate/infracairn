@@ -3,8 +3,8 @@ EXTENDS Naturals
 
 CONSTANTS Digests, None
 
-VARIABLES durable, candidate, receipt, epoch, published, firstPublished, authorization, ticket, blocked
-vars == <<durable, candidate, receipt, epoch, published, firstPublished, authorization, ticket, blocked>>
+VARIABLES durable, candidate, receipt, epoch, published, firstPublished, authorization, ticket, blocked, commitEpoch
+vars == <<durable, candidate, receipt, epoch, published, firstPublished, authorization, ticket, blocked, commitEpoch>>
 
 Variants == {"valid", "digest", "observed", "baseline", "profile", "workflow", "lock", "engine", "target", "predicate", "epoch"}
 Other(d) == CHOOSE x \in Digests : x /= d
@@ -51,6 +51,7 @@ Init ==
     /\ authorization = NoAuthorization
     /\ ticket = None
     /\ blocked = FALSE
+    /\ commitEpoch = None
 
 Store(d) ==
     /\ durable' = durable \cup {d}
@@ -123,12 +124,19 @@ Next ==
     \/ AdvancePolicy
     \/ Restart
     \/ Quarantine
-Spec == Init /\ [][Next]_vars
+
+(* Observe the policy clock from the transition that first publishes the coordinate.
+   This observer has no dependence on the receipt or the recorded authorization. *)
+RecordCommitEpoch ==
+    commitEpoch' = IF published = None /\ published' # None THEN epoch ELSE commitEpoch
+Step == Next /\ RecordCommitEpoch
+Spec == Init /\ [][Step]_vars
 
 ImmutableCoordinate == published = firstPublished
 PromotionHasExactEvidence ==
     IF published = None THEN authorization = NoAuthorization
     ELSE authorization.evidence = Report(published, authorization.policy, "valid")
+PromotionUsesCurrentEpoch == published = None \/ authorization.policy = commitEpoch
 PromotionHasDurableArtifact == published = None \/ published \in durable
 OrdinaryCannotSeePreview == OrdinaryVersions \subseteq {published}
 PreviewRequiresScopedGrant ==
@@ -144,7 +152,9 @@ NoReleaseLifecycleWitness ==
       /\ candidate = Other(published)
       /\ durable = Digests
       /\ ticket = published
-      /\ blocked)
+      /\ blocked
+      /\ commitEpoch = 0
+      /\ epoch = 1)
 
 (* Guard statements checked as concrete boundary cases alongside the lifecycle invariants. *)
 ScopedPreviewBoundary ==

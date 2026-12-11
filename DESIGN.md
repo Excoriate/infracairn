@@ -2,7 +2,7 @@
 generated:
   by: designmd
   from: tokens.css
-  source_sha256: 4e5009c2ddaf6d0b627581ef9d7c2839c620c9c2de032d2cfca39015a83e02f6
+  source_sha256: 3e6b67f498e8a0c1dab54eb947b5f415a95e0d861b363a95230d5ed55ce64a86
   root_px: 16
   plane: light
 colors:
@@ -12,6 +12,7 @@ colors:
   ground: "#f5f0e5"
   surface-raised: "#fffcf5"
   surface-deep: "#20372f"
+  surface-atlas: "#142a23"
   hairline: "#d3c7b5"
   boundary: "#877c6d"
   text-primary: "#20312a"
@@ -85,7 +86,7 @@ back-reference are uninstalled.
 ## Colors
 
 - ground and surface-raised distinguish the working sheet from focused context.
-- surface-deep and text-inverse carry the masthead or release-route key.
+- surface-atlas and text-inverse carry the illustrated catalog search. The masthead uses surface-raised and text-primary.
 - hairline separates records. boundary identifies the edges of controls.
 - text-primary carries content and text-secondary carries supporting context.
 - primary and primary-ink mark active choices and commit actions. focus is independent.
@@ -100,16 +101,18 @@ tables and code the width they require.
 
 ## Layout
 
-Make search reachable from the first catalog viewport. Lead a release with its
-canonical address, selected version, lifecycle and install action. Place evidence
-next to the claim it supports. On a narrow viewport keep actions near the relevant
-record and stack its evidence below. Use a unified old-to-new compare when parallel
-views would compromise reflow. Preserve query, filters and focus on return.
+Make search reachable from the first catalog viewport, beside the exact published
+release when a result is available. Scan the record list by package title and
+address, followed by kind and version. Lead a release with its canonical address,
+selected version, lifecycle and install action. Place the link to evidence beside
+the change result. On a narrow viewport keep actions near the relevant record and
+stack its evidence below. Preserve query, filters and focus on return.
 
 ## Elevation & Depth
 
-Use ground for the reading surface and hairline to organise repeated rows. Reserve
-surface-raised and panel shadow for temporary context within reach of its trigger.
+Use ground around the work area and hairline to divide repeated rows on a raised
+sheet. Use the same border system for the release header. Reserve panel shadow
+for temporary context within reach of its trigger.
 
 ## Shapes
 
@@ -118,8 +121,11 @@ overlays. Give table boundaries and source excerpts square internal joins.
 
 ## Components
 
-- A package row leads with its exact address and version. Keep metadata secondary
-  and include a text label when kind or lifecycle affects the next decision.
+- A package row shows its title, exact address and version. Keep the summary
+  secondary and include a text label when kind or access affects the next decision.
+- The catalog release trail opens the current version or an explicit comparison
+  from an earlier published module version. Provider and mirror trails only offer
+  an exact release because their comparison operates through the schema workspace.
 - A release coordinate pairs an exact version with its canonical address and
   release-level provenance. An install snippet reflects the selected coordinate.
 - Evidence rows show status, evidence kind, subject, and observation or validity
@@ -181,6 +187,19 @@ alternatives. Take reference navigation from MDN, explicit source and version
 selection from Terraform Registry, and dense contract browsing from OpenDepot
 Workshop. Match those strengths against rendered tasks. When a visual device
 competes with reading the exact coordinate, give the coordinate the clearer place.
+
+The December 2026 review checked three adjacent workflows against their own
+documentation and public product captures.
+
+| Reference | What InfraCairn applies |
+| --- | --- |
+| [Terrakube private registry](https://terrakube.io/#backend) | Place package source, selected version and install action in the same header so the pinned coordinate stays obvious from every release section. |
+| [env zero module usage](https://docs.envzero.com/guides/admin-guide/private-registry/modules/module-usage) | Link to scoped compatibility observations at the point of an upgrade decision. A static comparison and a recorded run retain their individual meanings. |
+| [Argo CD ApplicationSets UI](https://argo-cd.readthedocs.io/en/stable/user-guide/application-set-ui/) | Keep status with the record it describes and expose exact detail on demand. A short two-version trail works for the catalog because its links resolve to real release IDs. |
+
+The search illustration is an original ImageGen asset with engraved alpine
+watershed contours on evergreen paper. It has no embedded text, is served as a
+local WebP, and adds no functionality that depends on seeing it.
 
 ## Traps
 

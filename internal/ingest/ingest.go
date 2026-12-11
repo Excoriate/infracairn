@@ -119,7 +119,7 @@ func openInput(input Input) (*os.File, error) {
 	}
 	info, err := f.Stat()
 	if err != nil || !os.SameFile(entry, info) || info.Size() != input.Size {
-		f.Close()
+		_ = f.Close()
 		return nil, invalid("staging input changed before inspection")
 	}
 	return f, nil

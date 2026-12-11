@@ -17,6 +17,18 @@ expect_signature = "Invariant PromotionHasExactEvidence is violated"
 edit = [{file = "verification/models/ReleaseLedger.tla", find = "/\\ r.lock = \"expected\"", replace = "/\\ TRUE"}]
 
 [[control]]
+id = "promotion-uses-receipt-epoch"
+obligation = "release-boundary"
+expect_outcome = "violated"
+why = "Approval and recorded authorization trust the receipt's policy epoch instead of the active policy at commit. A receipt can satisfy its own tuple and still belong to another epoch."
+property = "PromotionUsesCurrentEpoch"
+expect_signature = "Invariant PromotionUsesCurrentEpoch is violated"
+edit = [
+  {file = "verification/models/ReleaseLedger.tla", find = "/\\ Approve(receipt, d, epoch)", replace = "/\\ Approve(receipt, d, receipt.epoch)"},
+  {file = "verification/models/ReleaseLedger.tla", find = "/\\ authorization' = [evidence |-> receipt, policy |-> epoch]", replace = "/\\ authorization' = [evidence |-> receipt, policy |-> receipt.epoch]"},
+]
+
+[[control]]
 id = "discard-committed-artifact"
 obligation = "release-ledger"
 expect_outcome = "violated"
