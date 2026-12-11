@@ -16,7 +16,7 @@ These are contributor and CI tool versions. The release qualification records wh
 
 On a clean checkout, run `make check`. It checks formatting without changing files, vets and tests the Go packages with the race detector, resolves the Web lockfile, and checks TypeScript. Run `make demo-check` to build the product and exercise the real CLI, publication, catalog and exact archive retrieval against an isolated local instance. Run `make demo` to explore that instance interactively.
 
-For browser changes, run `make browser` once after `make setup`, then `make web-test`. Run `make web-live-test` to exercise public and authenticated workflows against the built registry. If you already have a compatible Chromium executable, `CHROME_PATH` selects it for a local test. Run `make agent-check` for the packaged skill’s CLI workflows. Use `make integration-linux` to run the stock-client suite inside Docker with external networking disabled. [Integration guide](integration/README.md) · [Formal laws and controls](verification/README.md)
+For browser changes, run `make browser` once after `make setup`, then `make web-test`. Run `make web-live-test` to exercise public and authenticated workflows against the built registry. If you already have a compatible Chromium executable, `CHROME_PATH` selects it for a local test. Run `make agent-check` for the packaged skill’s CLI workflows. Use `make integration-linux` to run the stock-client suite and cold recovery inside Docker with external networking disabled. [Integration guide](integration/README.md) · [Old-state upgrade rehearsal](integration/upgrade/README.md) · [Formal laws and controls](verification/README.md)
 
 ## Changes and evidence
 

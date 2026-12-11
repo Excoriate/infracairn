@@ -1,20 +1,24 @@
-import { useEffect, useState } from "react"
-import Markdown, { defaultUrlTransform } from "react-markdown"
-import remarkGfm from "remark-gfm"
-import { errorMessage, jsonBody, request, useResource } from "./api"
+import { lazy, Suspense, useEffect, useState } from "react"
+import { RequestError, errorMessage, jsonBody, request, useResource } from "./api"
+import type { ProfileBlock } from "./api"
 import { CodeCopy, Loading, Message, RequestFailure, SourceRef, Status, Time } from "./components"
 import { ModuleContract } from "./contract"
 import { can, coordinate, exactAddress, kindLabel, releaseURL, safeLink, versionQuery } from "./model"
 import type { Change, Identity, Release, TestEvidence } from "./model"
 import { Link, useNavigation } from "./navigation"
+import { ReleaseMarkdown } from "./release-markdown"
 
-type Tab = "overview" | "contract" | "compare" | "evidence" | "install"
+const ProviderSchema = lazy(async () => ({ default: (await import("./provider-schema")).ProviderSchema }))
+const ModuleDocumentation = lazy(async () => ({ default: (await import("./module-documentation")).ModuleDocumentation }))
+
+type Tab = "overview" | "contract" | "schema" | "compare" | "documentation" | "evidence" | "install"
 
 function tabs(release: Release): { key: Tab; label: string }[] {
   return [
     { key: "overview", label: "Overview" },
     { key: "contract", label: release.manifest.kind === "module" ? "Contract" : "Platforms" },
-    ...(release.manifest.kind === "module" ? [{ key: "compare" as const, label: "Compare" }] : []),
+    ...(release.manifest.kind === "module" ? [{ key: "compare" as const, label: "Compare" }, { key: "documentation" as const, label: "Documentation" }]
+      : [{ key: "schema" as const, label: "Schema" }]),
     { key: "evidence", label: "Evidence" },
     { key: "install", label: "Install" },
   ]
@@ -70,8 +74,9 @@ export function ReleasePage({ id, identity }: { id: string; identity?: Identity 
       <div className="release-header__actions">
         <label htmlFor="active-version">Version</label>
         <select id="active-version" value={id} onChange={(event) => {
-          const params = new URLSearchParams()
+          const params = new URLSearchParams(tab === "schema" || tab === "documentation" ? location.query : undefined)
           if (tab !== "overview") params.set("tab", tab)
+          if (params.get("before") === event.target.value) params.delete("before")
           navigate(`${releaseURL(event.target.value)}${params.size ? `?${params}` : ""}`, { stay: true })
         }}>
           {release.pending && id !== record.id && <option value={id}>Loading version</option>}
@@ -88,8 +93,12 @@ export function ReleasePage({ id, identity }: { id: string; identity?: Identity 
     {!release.pending && <div className="release-body" key={`${record.id}:${tab}`}>
       {tab === "overview" && <Overview release={record} />}
       {tab === "contract" && (record.manifest.kind === "module" ? <ModuleContract release={record} /> : <Platforms release={record} />)}
+      {tab === "schema" && <Suspense fallback={<Loading>Loading schema view…</Loading>}>
+        <ProviderSchema release={record} related={related} versionsPending={versions.pending} versionsError={versions.error} retryVersions={() => setVersionRefresh(versionRefresh + 1)} />
+      </Suspense>}
       {tab === "compare" && <Compare release={record} related={related}
         loadingVersions={versions.pending} versionError={versions.error} retryVersions={() => setVersionRefresh(versionRefresh + 1)} />}
+      {tab === "documentation" && <Suspense fallback={<Loading>Loading documentation view…</Loading>}><ModuleDocumentation release={record} /></Suspense>}
       {tab === "evidence" && <Evidence release={record} />}
       {tab === "install" && <Install release={record} />}
       {can(identity, "approver", record.manifest.namespace) && tab === "overview" && <ReleaseActions release={record} refresh={() => setRefresh(refresh + 1)} />}
@@ -103,24 +112,8 @@ function Overview({ release }: { release: Release }) {
   return <div className="overview">
     <article aria-labelledby="release-overview">
       <header className="section-lead"><h2 id="release-overview">Release overview</h2>{manifest.summary && <p>{manifest.summary}</p>}</header>
-      {manifest.readme ? <div className="readme">
-        <Markdown
-          remarkPlugins={[remarkGfm]}
-          skipHtml
-          urlTransform={defaultUrlTransform}
-          components={{
-            img: ({ src, alt }) => {
-              const href = safeLink(src)
-              return href ? <a href={href} target="_blank" rel="noreferrer">{alt || "Open linked image"}</a> : <span>{alt}</span>
-            },
-            pre: ({ children }) => <div className="readme-scroll" role="region" aria-label="README code" tabIndex={0}><pre>{children}</pre></div>,
-            table: ({ children }) => <div className="readme-scroll" role="region" aria-label="README table" tabIndex={0}><table>{children}</table></div>,
-            h1: ({ children }) => typeof children === "string" && children.trim() === (manifest.title || manifest.name) ? null : <h3>{children}</h3>,
-            h2: ({ children }) => <h3>{children}</h3>,
-            h3: ({ children }) => <h4>{children}</h4>,
-          }}
-        >{manifest.readme}</Markdown>
-      </div> : <p className="muted">This release has no README.</p>}
+      {manifest.readme ? <ReleaseMarkdown content={manifest.readme} label="README" overviewTitle={manifest.title || manifest.name} />
+        : <p className="muted">This release has no README.</p>}
     </article>
     <aside className="release-journal" aria-labelledby="release-record">
       <h2 id="release-record">Release record</h2>
@@ -280,11 +273,20 @@ function Install({ release }: { release: Release }) {
 }
 
 type Lifecycle = "promote" | "deprecate" | "revoke"
+
+const profileReasons = new Map([
+  ["unobserved", "No matching run has been recorded."],
+  ["expired", "Recorded evidence has expired."],
+  ["artifact_mismatch", "Recorded evidence is for a different artifact."],
+  ["observed_failure", "The recorded run failed."],
+  ["inconclusive", "The recorded run was inconclusive."],
+  ["policy_mismatch", "Recorded evidence does not meet the namespace policy."],
+])
 function ReleaseActions({ release, refresh }: { release: Release; refresh: () => void }) {
   const [action, setAction] = useState<Lifecycle>(release.state === "candidate" ? "promote" : "deprecate")
   const [reason, setReason] = useState("")
   const [confirmed, setConfirmed] = useState(false)
-  const [status, setStatus] = useState<{ pending?: boolean; error?: string; done?: boolean }>({})
+  const [status, setStatus] = useState<{ pending?: boolean; error?: string; done?: boolean; profiles?: ProfileBlock[] }>({})
   if (release.state === "revoked") return null
   return <details className="release-actions">
     <summary>Manage this release</summary>
@@ -298,19 +300,23 @@ function ReleaseActions({ release, refresh }: { release: Release; refresh: () =>
         setConfirmed(false)
         refresh()
       } catch (error) {
-        setStatus({ error: errorMessage(error) })
+        setStatus({ error: errorMessage(error), profiles: action === "promote" && error instanceof RequestError ? error.profiles : undefined })
       }
     }}>
       <p><code>{coordinate(release.manifest)} @ {release.manifest.version}</code></p>
       <label htmlFor="release-action">Action</label>
-      <select id="release-action" value={action} onChange={(event) => { setAction(event.target.value as Lifecycle); setConfirmed(false) }}>
+      <select id="release-action" value={action} disabled={status.pending} onChange={(event) => { setAction(event.target.value as Lifecycle); setConfirmed(false); setStatus({}) }}>
         {release.state === "candidate" ? <option value="promote">Promote candidate</option> : <option value="deprecate">Deprecate release</option>}
         <option value="revoke">Revoke release</option>
       </select>
       <label htmlFor="release-reason">Audit reason</label><textarea id="release-reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={2000} required rows={2} />
       <label className="checkbox"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /> Apply this decision to the exact release above</label>
       <button className="button-primary" disabled={status.pending || !confirmed}>Apply decision</button>
-      {status.error && <p className="form-error" role="alert">{status.error}</p>}
+      {status.error && <div className="form-error" role="alert"><p>{status.error}</p>
+        {Boolean(status.profiles?.length) && <ul aria-label="Blocking compatibility profiles">{status.profiles?.map(({ profile, reason }) => <li key={profile}>
+          <strong>{profile}</strong><span> {profileReasons.get(reason) ?? "Required evidence remains unresolved."}</span>
+        </li>)}</ul>}
+      </div>}
       {status.done && <p className="form-success" role="status">Decision recorded.</p>}
     </form>
   </details>

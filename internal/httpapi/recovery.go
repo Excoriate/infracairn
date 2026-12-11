@@ -24,6 +24,9 @@ func requiresRecoveryCheck(path string) bool {
 }
 
 func (s *server) checkRecovery(ctx context.Context) error {
+	if err := s.config.DB.CheckMigrationStore(ctx); err != nil {
+		return err
+	}
 	_, err := s.config.DB.CheckRecovery(ctx, s.base.Host, s.config.RecoveryTrust)
 	return err
 }

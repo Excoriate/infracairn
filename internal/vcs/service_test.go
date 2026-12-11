@@ -6,12 +6,16 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -74,10 +78,16 @@ func repositoryFixture(t *testing.T, module string) []byte {
 
 func newFixture(t *testing.T) (Config, *fakeSource, string) {
 	t.Helper()
-	ctx := context.Background()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "catalog.db")
-	catalogDB, err := catalog.Open(ctx, "sqlite", path)
+	config, fake := fixtureAt(t, dir, "sqlite", path)
+	return config, fake, path
+}
+
+func fixtureAt(t *testing.T, dir, driver, location string) (Config, *fakeSource) {
+	t.Helper()
+	ctx := context.Background()
+	catalogDB, err := catalog.Open(ctx, driver, location)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +95,7 @@ func newFixture(t *testing.T) (Config, *fakeSource, string) {
 	if err := catalogDB.ConfigureNamespace(ctx, catalog.Namespace{Name: "platform"}, "operator"); err != nil {
 		t.Fatal(err)
 	}
-	queue, err := OpenQueue(ctx, "sqlite", path)
+	queue, err := OpenQueue(ctx, driver, location)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +106,7 @@ func newFixture(t *testing.T) (Config, *fakeSource, string) {
 	}
 	fake := &fakeSource{commit: testSHA, archive: repositoryFixture(t, `variable "subnet" { type = string }`)}
 	return Config{Queue: queue, Bindings: []Binding{testBinding}, WebhookSecret: testSecret,
-		Catalog: catalogDB, Blobs: store, Source: fake, UploadDir: dir}, fake, path
+		Catalog: catalogDB, Blobs: store, Source: fake, UploadDir: dir}, fake
 }
 
 func newService(t *testing.T, config Config) *Service {
@@ -339,5 +349,97 @@ func TestReceiptPruningKeepsQueuedJobsAndCatalogReleases(t *testing.T) {
 	}
 	if _, err := config.Catalog.Get(ctx, staged.ReleaseID); err != nil {
 		t.Fatalf("receipt pruning altered a candidate release: %v", err)
+	}
+}
+
+func TestStagingPruningRemovesOnlyExpiredWorkerScratch(t *testing.T) {
+	config, _, _ := newFixture(t)
+	service := newService(t, config)
+	dir := service.config.UploadDir
+	old := filepath.Join(dir, "github-stage-1234")
+	fresh := filepath.Join(dir, "github-stage-5678")
+	other := filepath.Join(dir, "operator-note")
+	for _, entry := range []string{old, fresh, other} {
+		if err := os.Mkdir(entry, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now()
+	oldTime := now.Add(-stagingRetention - time.Hour)
+	for _, entry := range []string{old, other} {
+		if err := os.Chtimes(entry, oldTime, oldTime); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := service.pruneStaging(now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(old); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("expired worker scratch was not removed")
+	}
+	for _, entry := range []string{fresh, other} {
+		if _, err := os.Stat(entry); err != nil {
+			t.Fatal("active scratch or unrelated directory was removed")
+		}
+	}
+}
+
+func TestLargeMonorepoExportsSmallModule(t *testing.T) {
+	config, source, _ := newFixture(t)
+	service := newService(t, config)
+	var data bytes.Buffer
+	repo := zip.NewWriter(&data)
+	for i := 0; i < 4200; i++ {
+		if _, err := repo.Create(fmt.Sprintf("repo/other/%d.txt", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module, err := repo.Create("repo/modules/network/main.tf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(module, `variable "subnet" { type = string }`); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Close(); err != nil {
+		t.Fatal(err)
+	}
+	source.archive = data.Bytes()
+	id := deliver(t, service, eventFixture("refs/tags/network/v1.2.3", testSHA, testBinding.InstallationID), testDelivery, true, 202)[0]
+	runJob(t, service, id, "staged", "")
+}
+
+func TestPostgresQueueAndStage(t *testing.T) {
+	raw := os.Getenv("INFRACAIRN_TEST_VCS_POSTGRES")
+	if raw == "" {
+		t.Skip("set INFRACAIRN_TEST_VCS_POSTGRES to a disposable local PostgreSQL URL")
+	}
+	dsn, err := url.Parse(raw)
+	if err != nil || dsn.Scheme != "postgres" || dsn.Hostname() != "127.0.0.1" {
+		t.Fatal("VCS PostgreSQL integration requires a local postgres://127.0.0.1 URL")
+	}
+	ctx := context.Background()
+	admin, err := sql.Open("pgx", raw)
+	if err != nil {
+		t.Fatal("open PostgreSQL fixture database")
+	}
+	t.Cleanup(func() { admin.Close() })
+	schema := fmt.Sprintf("infracairn_vcs_test_%d", time.Now().UnixNano())
+	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatal("create isolated PostgreSQL fixture schema")
+	}
+	t.Cleanup(func() { _, _ = admin.ExecContext(ctx, "DROP SCHEMA "+schema+" CASCADE") })
+	query := dsn.Query()
+	query.Set("search_path", schema)
+	dsn.RawQuery = query.Encode()
+	config, fake := fixtureAt(t, t.TempDir(), "postgres", dsn.String())
+	service := newService(t, config)
+	push := eventFixture("refs/tags/network/v1.2.3", testSHA, testBinding.InstallationID)
+	id := deliver(t, service, push, testDelivery, true, 202)[0]
+	deliver(t, service, push, testDelivery, true, 202)
+	job := runJob(t, service, id, "staged", "")
+	release, err := config.Catalog.Get(ctx, job.ReleaseID)
+	if err != nil || release.Access != catalog.Candidate || release.Digest != job.ManifestHash || fake.calls != 1 {
+		t.Fatalf("expected one immutable catalog candidate on PostgreSQL: %v", err)
 	}
 }

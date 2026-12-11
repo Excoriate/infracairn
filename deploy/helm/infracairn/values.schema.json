@@ -20,6 +20,7 @@
     "publicURL": { "type": "string" },
     "scratchSizeLimit": { "type": "string", "minLength": 1 },
     "configurationRevision": { "type": "string" },
+    "githubAppID": { "type": "string", "pattern": "^([1-9][0-9]*)?$" },
     "secret": {
       "type": "object",
       "properties": {
@@ -28,7 +29,13 @@
         "credentialsKey": { "type": "string" },
         "ticketKey": { "type": "string" },
         "trustedKeysKey": { "type": "string" },
-        "azureConnectionStringKey": { "type": "string" }
+        "azureConnectionStringKey": { "type": "string" },
+        "federationKey": { "type": "string" },
+        "recoveryTrustKey": { "type": "string" },
+        "mirrorIntentsKey": { "type": "string" },
+        "githubPrivateKey": { "type": "string" },
+        "githubWebhookKey": { "type": "string" },
+        "githubBindingsKey": { "type": "string" }
       }
     },
     "storage": {

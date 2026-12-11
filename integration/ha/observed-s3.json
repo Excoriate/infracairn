@@ -1,0 +1,49 @@
+{
+  "binary": {
+    "build": [
+      "build\tGOARCH=arm64",
+      "build\tGOOS=darwin",
+      "build\tvcs.revision=e1ab2036c1c3e1c8114a4b7d45082ae832aba0e2",
+      "build\tvcs.modified=true"
+    ],
+    "built_in_fixture": false,
+    "sha256": "c74c0a972f4a667c1f4874e06e50a912178e4207e17f7243b6bef018eb314328",
+    "version": "dev"
+  },
+  "destination": "s3",
+  "observations": {
+    "cross_replica_pre_stop_ticket": true,
+    "destination_replicas_redeemed_held_ticket": 2,
+    "freeze_denied_publish_and_kept_reads": true,
+    "owned_containers_after_cleanup": 0,
+    "owned_replica_sigkill": true,
+    "private_native_distribution": true,
+    "replacement_empty_local_directory": true,
+    "retry_reused_objects": 2,
+    "single_surviving_read_ms": 5,
+    "stage_first_promote_second": true,
+    "stale_replicas_live_but_read_denied": 2,
+    "stale_source_still_had_archive": true,
+    "surviving_replica_held_ticket": true,
+    "thaw_restored_publish_and_native_download": true,
+    "uncopied_destination_refused": true,
+    "verified_copied_objects": 2,
+    "wrong_backend_start_refused": true
+  },
+  "observed_at": "2026-12-11T09:57:21+00:00",
+  "postgres": {
+    "image": "docker.io/library/postgres@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58",
+    "version": "postgres (PostgreSQL) 18.7"
+  },
+  "release": {
+    "artifact_bytes": 173,
+    "artifact_sha256": "684d609be44912a815b6b2dc0f8db545466bce024e5e1b403db41b7b58575153",
+    "id": "5c52bb24659db3d01abd2293f8e7a41d81cde3bd7544403558014c38b5e95495",
+    "manifest_sha256": "a35d1c3ee248dd2b4f35f4eea59733a93429932d30303e5f05ab1ab932fe6185"
+  },
+  "status": "passed",
+  "storage_images": {
+    "destination": "docker.io/chrislusf/seaweedfs@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f",
+    "source": "docker.io/chrislusf/seaweedfs@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f"
+  }
+}

@@ -25,7 +25,11 @@ func newFilesystem(directory string) (*filesystem, string, error) {
 	if err := os.MkdirAll(stage, 0o700); err != nil {
 		return nil, "", fmt.Errorf("create filesystem blob directory: %w", err)
 	}
-	return &filesystem{directory: directory}, stage, nil
+	directory, err = filepath.EvalSymlinks(directory)
+	if err != nil {
+		return nil, "", fmt.Errorf("resolve created filesystem blob directory: %w", err)
+	}
+	return &filesystem{directory: directory}, filepath.Join(directory, ".staging"), nil
 }
 
 func (f *filesystem) put(ctx context.Context, key string, source *os.File, _ int64, _ string) error {

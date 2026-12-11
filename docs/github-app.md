@@ -108,9 +108,15 @@ verified manifest gets one final catalog readback. Terminal receipts are
 pruned after 90 days. The catalog retains immutable releases and audit events
 independently.
 
+The worker holds temporary source archives in the private `github-app`
+subdirectory of the configured upload directory. A completed attempt removes
+its temporary files. After a process interruption, a running worker clears
+its abandoned scratch directories after 24 hours.
+
 The ingress accepts signed JSON up to 8 MiB. Source ZIPs are bounded to 128 MiB
-and 4,096 entries with a central directory of at most 4 MiB. The selected files
-can expand to 112 MiB. Workers make no source checkout, use no Git hooks and run no
+and 32,768 entries with a central directory of at most 16 MiB. The selected
+files can expand to 112 MiB, and the published ZIP follows the registry's
+standard 4,096-entry limit. Workers make no source checkout, use no Git hooks and run no
 Terraform code. They request an installation token for only the bound numeric
 repository and `contents: read`, confirm the live repository identity,
 resolve the live tag against the signed push and request an archive by the

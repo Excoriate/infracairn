@@ -14,11 +14,12 @@ import (
 type Role string
 
 const (
-	Admin     Role = "admin"
-	Reader    Role = "reader"
-	Publisher Role = "publisher"
-	Approver  Role = "approver"
-	Evidence  Role = "evidence"
+	Admin          Role = "admin"
+	NamespaceAdmin Role = "namespace_admin"
+	Reader         Role = "reader"
+	Publisher      Role = "publisher"
+	Approver       Role = "approver"
+	Evidence       Role = "evidence"
 )
 
 type Grant struct {
@@ -105,7 +106,7 @@ func NewDirectory(grants []Grant) (*Directory, error) {
 		}
 		for _, role := range g.Roles {
 			switch role {
-			case Admin, Reader, Publisher, Approver, Evidence:
+			case Admin, NamespaceAdmin, Reader, Publisher, Approver, Evidence:
 			default:
 				return nil, errors.New("invalid registry credential role")
 			}

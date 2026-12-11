@@ -24,3 +24,7 @@ Each invocation writes to its own directory under `web/test-results`. Public tes
 - Reject cross-origin requests during the catalog-to-install journey and count any page errors.
 
 The named-role selectors check the controls’ exposed labels and states. This automated coverage leaves native Safari, mobile devices, and assistive-technology speech open. For a manual pass, open the demo in Safari with VoiceOver or Firefox with NVDA. Navigate the catalog, release sections, baseline selector, change disclosure, install configuration, and breadcrumb using the keyboard. Confirm that the current section and disclosure state are conveyed, the exact version and required input are read, and focus returns to the selected package after leaving the release.
+
+## Signed provider schema journey
+
+After the build and Chromium setup, run `python3 web/tests/serve-authenticated.py` from the repository root. The runner generates two inert signed provider archives with a disposable signing key. It submits sample CLI-format schema documents to the real registry, then exercises declaration browsing, archive provenance, the exact Terraform comparison, and a missing OpenTofu baseline. The provider executable never runs during this fixture. The public key and archive digests are exposed to the test registry. The private key exists only in the fixture generator’s process memory.

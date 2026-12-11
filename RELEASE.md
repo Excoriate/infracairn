@@ -17,3 +17,8 @@ InfraCairn release evidence must refer to the exact commit and artifacts that wi
 The verification workflow covers pull requests and pushes to the default branch. Confirm the stable check and its GitHub Actions producer on the live repository before making it mandatory. Keep permissions at the job boundary, and keep publication credentials out of verification jobs.
 
 Publication requires an intentionally invoked release path tied to the exact revision and accepted artifacts. Consult the current [GitHub event and token rules](https://docs.github.com/en/actions/how-tos/writing-workflows/choosing-when-your-workflow-runs/triggering-a-workflow) if a release or tag is expected to start another workflow.
+
+The [release artifact guide](docs/release-artifacts.md) describes the candidate
+layout, signature verification, support profiles, and evidence needed before
+publication. The qualification command binds every required result to the
+candidate and refuses omitted, expired, or failed evidence.

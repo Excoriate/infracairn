@@ -1,0 +1,26 @@
+{
+  "schema": "infracairn.release-matrix/v1",
+  "max_evidence_age_days": 30,
+  "archives": ["linux-amd64", "linux-arm64", "darwin-arm64"],
+  "oci": ["linux-amd64", "linux-arm64"],
+  "profiles": {
+    "archive-linux-amd64": {"artifacts": ["linux-amd64"], "checks": ["unpack", "license-inventory", "version", "https-server", "web-assets", "rebuild-identical"]},
+    "archive-linux-arm64": {"artifacts": ["linux-arm64"], "checks": ["unpack", "license-inventory", "version", "https-server", "web-assets", "rebuild-identical"]},
+    "archive-darwin-arm64": {"artifacts": ["darwin-arm64"], "checks": ["unpack", "license-inventory", "version", "https-server", "web-assets", "rebuild-identical"]},
+    "container-linux-amd64": {"artifacts": ["oci"], "checks": ["native-start-linux-amd64", "revision-label", "nonroot", "health", "web-assets", "license-inventory"]},
+    "container-linux-arm64": {"artifacts": ["oci"], "checks": ["native-start-linux-arm64", "revision-label", "nonroot", "health", "web-assets", "license-inventory"]},
+    "compose-sqlite-filesystem": {"artifacts": ["oci"], "checks": ["clean-setup", "authorization", "upgrade", "persistent-restart", "backup", "restore"]},
+    "kubernetes-postgres-aws-s3": {"artifacts": ["oci"], "checks": ["clean-https-deploy", "aws-workload-identity", "real-s3-write-read", "authorization", "rolling-upgrade", "concurrent-replicas", "dependency-outage", "backup", "restore"]},
+    "kubernetes-postgres-azure-blob": {"artifacts": ["oci"], "checks": ["clean-https-deploy", "entra-workload-identity", "real-azure-blob-write-read", "authorization", "rolling-upgrade", "concurrent-replicas", "dependency-outage", "backup", "restore"]},
+    "storage-migration-s3-azure": {"artifacts": ["oci"], "checks": ["real-s3-and-azure", "interrupted-resume", "freeze-and-cutover", "hostname-retained", "exact-digests", "rollback"]},
+    "terraform-1.17.3-linux-amd64": {"artifacts": ["oci"], "checks": ["trusted-https-empty-cache", "module-exact-and-ranged", "nested-dependency", "signed-provider", "mirror-no-direct-fallback", "tampered-bytes", "missing-platform", "expired-grant"]},
+    "opentofu-1.13.11-linux-amd64": {"artifacts": ["oci"], "checks": ["trusted-https-empty-cache", "module-exact-and-ranged", "nested-dependency", "signed-provider", "mirror-no-direct-fallback", "tampered-bytes", "missing-platform", "expired-grant"]},
+    "disconnected-signed-recovery": {"artifacts": ["linux-amd64", "oci"], "checks": ["complete-install-set", "terraform-and-opentofu", "verified-bytes", "zero-egress", "missing-nested-module", "older-transfer", "newer-denial", "expiry", "interruption-and-restart"]},
+    "release-integrity": {"artifacts": ["oci"], "checks": ["racing-coordinate", "exact-evidence-binding", "preview-scope", "revoked-ticket", "durable-before-publication", "commit-before-response-retry", "observable-audit"]},
+    "module-contract-upgrade": {"artifacts": ["oci"], "checks": ["exact-version-interface", "compatibility-diff", "consumer-evidence-boundary", "unknown-coverage", "pinned-install-example"]},
+    "forge-and-workload-identity": {"artifacts": ["oci"], "checks": ["github-release-reconciliation", "github-actions-federation", "gitlab-ci-federation", "generic-ci-federation", "human-oidc-pkce", "scope-and-expiry-denials"]},
+    "formal-model-and-runtime": {"artifacts": ["linux-amd64", "oci"], "checks": ["complete-model-output", "negative-and-valid-controls", "feasibility-witnesses", "bounded-assumptions", "separate-runtime-correspondence", "fault-controls"]},
+    "web-user-journeys": {"artifacts": ["oci"], "checks": ["desktop-and-mobile", "catalog-version-compare", "publish-and-operate", "failure-and-empty-states", "keyboard", "screen-reader", "reduced-motion"]},
+    "developer-agent-and-project-media": {"artifacts": ["linux-amd64", "darwin-arm64"], "checks": ["clean-contributor-checkout", "readme-path", "cli-json-and-exit-status", "shipped-skill", "scoped-rejection", "ambiguous-write-lookup", "real-media-and-captions"]}
+  }
+}

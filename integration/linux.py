@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and run the stock client gate in a Linux container with only loopback."""
+"""Build and run the native wire and cold restore gates on Linux loopback."""
 
 import hashlib
 from pathlib import Path
@@ -16,6 +16,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 LABEL = "io.infracairn.integration-run"
 PLATFORM = "linux/amd64"
+COLD_RESTORE_TEST = "TestBundleColdRestoreClients"
 CLIENTS = {
     "terraform": (
         "https://releases.hashicorp.com/terraform/1.17.3/terraform_1.17.3_linux_amd64.zip",
@@ -60,6 +61,7 @@ def copy_sources(workspace):
         Path("integration/run.py"),
         Path("integration/fixtures.py"),
         Path("integration/Dockerfile"),
+        Path("cmd/infracairn/bundle_test.go"),
     ]
     for package in ("cmd", "internal"):
         paths.extend(
@@ -128,13 +130,48 @@ def cleanup(docker, resources, run_id):
     return failed
 
 
+def run_gate(docker, name, label, title, image, *, options=(), arguments=(), test=None):
+    command(
+        *docker, "container", "create", "--name", name, "--label", label,
+        "--platform", PLATFORM, "--network", "none", "--read-only",
+        "--tmpfs", "/tmp:exec,mode=1777,size=256m", "--cap-drop", "ALL",
+        "--security-opt", "no-new-privileges", *options, image, *arguments,
+        capture=True,
+    )
+    network = command(
+        *docker, "container", "inspect", "--format", "{{.HostConfig.NetworkMode}}",
+        name, capture=True,
+    ).stdout.strip()
+    if network != "none":
+        raise RuntimeError(f"{title} requires loopback-only networking, Docker reported {network}")
+    print(f"Running {title} with Docker network mode none.", flush=True)
+    attached = command(
+        *docker, "container", "start", "--attach", name,
+        capture=test is not None, check=False,
+    )
+    if test is not None:
+        print(attached.stdout, end="", flush=True)
+        print(attached.stderr, end="", file=sys.stderr, flush=True)
+    status = command(
+        *docker, "container", "inspect", "--format", "{{.State.ExitCode}}",
+        name, capture=True,
+    ).stdout.strip()
+    if attached.returncode or status != "0":
+        raise RuntimeError(f"{title} failed with container exit {status} and Docker exit {attached.returncode}")
+    if test is not None and not any(
+        line.startswith(f"--- PASS: {test} (") for line in attached.stdout.splitlines()
+    ):
+        raise RuntimeError(f"{title} did not execute and pass {test}")
+
+
 def run():
     docker, builder = local_docker()
     run_id = secrets.token_hex(8)
-    image = f"infracairn-wire-fixture:{run_id}"
-    container = f"infracairn-wire-{run_id}"
+    image = f"infracairn-stock-fixture:{run_id}"
+    wire = f"infracairn-wire-{run_id}"
+    restore = f"infracairn-restore-{run_id}"
     label = f"{LABEL}={run_id}"
-    resources = [("container", container), ("image", image)]
+    resources = [("container", wire), ("container", restore), ("image", image)]
     with tempfile.TemporaryDirectory(prefix="infracairn-linux-") as directory:
         workspace = Path(directory)
         copy_sources(workspace)
@@ -149,32 +186,24 @@ def run():
                 "--platform", PLATFORM, "--label", label, "--tag", image,
                 "--file", str(workspace / "integration/Dockerfile"), str(workspace),
             )
-            command(
-                *docker, "container", "create", "--name", container, "--label", label,
-                "--platform", PLATFORM, "--network", "none", "--read-only",
-                "--tmpfs", "/tmp:exec,mode=1777,size=256m", "--cap-drop", "ALL",
-                "--security-opt", "no-new-privileges", image,
-                capture=True,
+            run_gate(docker, wire, label, "stock client wire gate", image)
+            run_gate(
+                docker, restore, label, "cold restore gate", image,
+                options=(
+                    "--add-host", "registry.infracairn.invalid:127.0.0.1",
+                    "--add-host", "upstream.infracairn.invalid:127.0.0.1",
+                    "--sysctl", "net.ipv4.ip_unprivileged_port_start=443",
+                    "--env", "INFRACAIRN_COLD_RESTORE_BINARY=/usr/local/bin/infracairn",
+                    "--entrypoint", "/usr/local/bin/infracairn-cold-restore.test",
+                ),
+                arguments=("-test.v", "-test.run", f"^{COLD_RESTORE_TEST}$"),
+                test=COLD_RESTORE_TEST,
             )
-            network = command(
-                *docker, "container", "inspect", "--format",
-                "{{.HostConfig.NetworkMode}}", container, capture=True,
-            ).stdout.strip()
-            if network != "none":
-                raise RuntimeError(f"loopback-only networking required, Docker reported {network}")
-            print("Running the stock client gate with Docker network mode none.", flush=True)
-            command(*docker, "container", "start", "--attach", container)
-            status = command(
-                *docker, "container", "inspect", "--format",
-                "{{.State.ExitCode}}", container, capture=True,
-            ).stdout.strip()
-            if status != "0":
-                raise RuntimeError(f"the stock client gate exited {status}")
         finally:
             remaining = cleanup(docker, resources, run_id)
             if remaining:
                 raise RuntimeError("Docker fixture cleanup failed\n" + "\n".join(remaining))
-        print(f"Removed the labeled test image and container ({run_id}).", flush=True)
+        print(f"Removed the labeled test image and containers ({run_id}).", flush=True)
 
 
 if __name__ == "__main__":

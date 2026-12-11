@@ -10,6 +10,8 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+
+	"github.com/Excoriate/infracairn/internal/catalog"
 )
 
 const maxResponse = 16 << 20
@@ -101,7 +103,11 @@ func (c *apiClient) execute(ctx context.Context, call invocation) (any, *failure
 	if err != nil || mediaType != "application/json" {
 		return nil, call.uncertain(&failure{Code: "invalid_response", Message: "Registry response needs an application/json body.", exit: ExitRemote})
 	}
-	body := &io.LimitedReader{R: resp.Body, N: maxResponse + 1}
+	limit := call.responseLimit
+	if limit == 0 {
+		limit = maxResponse
+	}
+	body := &io.LimitedReader{R: resp.Body, N: limit + 1}
 	value, err := decodeJSON(body)
 	if err != nil || body.N == 0 || !call.validate(value) || containsToken(value, c.token) {
 		return nil, call.uncertain(&failure{Code: "invalid_response", Message: "Registry response is incomplete or does not match the command contract.", exit: ExitRemote})
@@ -291,5 +297,23 @@ func (f *failure) applyRegistryGuidance(resp *http.Response, requestPath string)
 	}
 	if g, available := guidance[code]; available && g.status == f.Status {
 		f.Code, f.Message = code, g.text
+	}
+	if f.Status == http.StatusUnprocessableEntity && code == "evidence_required" && strings.HasSuffix(requestPath, "/promote") {
+		items, _ := m["profiles"].([]any)
+		for _, raw := range items {
+			reason, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			name, _ := reason["profile"].(string)
+			state, _ := reason["reason"].(string)
+			if !catalog.ValidNamespace(name) {
+				continue
+			}
+			switch state {
+			case "unobserved", "expired", "artifact_mismatch", "observed_failure", "inconclusive", "policy_mismatch":
+				f.Profiles = append(f.Profiles, catalog.ProfileBlock{Profile: name, Reason: state})
+			}
+		}
 	}
 }

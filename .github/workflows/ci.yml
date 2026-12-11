@@ -39,6 +39,7 @@ jobs:
       - run: make web-test
       - run: make web-live-test
       - run: make agent-check
+      - run: python3 -B -m unittest discover -s release
 
   integration:
     name: Stock CLI integration
@@ -82,6 +83,10 @@ jobs:
           printf '%s\n' "$cli_dir" >> "$GITHUB_PATH"
       - run: make build
       - run: make integration
+      - name: Cold restore with external networking disabled
+        run: make integration-linux
+      - name: Rehearse a signed old-state upgrade with stock clients
+        run: python3 -B integration/upgrade/linux.py
 
   formal:
     name: Formal laws and controls

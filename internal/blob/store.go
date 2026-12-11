@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -65,6 +66,7 @@ type verifiedStore struct {
 	putDir  string
 	openDir string
 	limit   int64
+	id      string
 }
 
 func OpenStore(ctx context.Context, config Config) (Store, error) {
@@ -101,7 +103,64 @@ func OpenStore(ctx context.Context, config Config) (Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.id = layoutID(s.backend)
 	return s, nil
+}
+
+// LocationID identifies the actual opened storage layout without including
+// credentials. It is defined only for the production adapters in this package.
+func LocationID(store Store) (string, error) {
+	verified, ok := store.(*verifiedStore)
+	if !ok || verified.id == "" {
+		return "", errors.New("storage lacks a verified layout identity")
+	}
+	return verified.id, nil
+}
+
+// SnapshotPath resolves the private file owned by a verified Open reader. The
+// caller may read it until the reader closes, which removes the snapshot.
+func SnapshotPath(reader io.ReadCloser) (string, bool) {
+	snapshot, ok := reader.(*spool)
+	if !ok {
+		return "", false
+	}
+	return snapshot.Name(), true
+}
+
+func layoutID(b backend) string {
+	var kind string
+	var location []string
+	switch adapter := b.(type) {
+	case *filesystem:
+		kind, location = "filesystem", []string{adapter.directory}
+	case *s3Backend:
+		kind = "s3"
+		opts := adapter.client.Options()
+		if opts.BaseEndpoint != nil {
+			location = []string{normalizedEndpoint(*opts.BaseEndpoint), adapter.bucket}
+		} else {
+			location = []string{"aws", opts.Region, adapter.bucket}
+		}
+	case *azureBackend:
+		kind, location = "azure", []string{normalizedEndpoint(adapter.container.URL())}
+	default:
+		return ""
+	}
+	data, _ := json.Marshal(append([]string{kind}, location...))
+	digest := sha256.Sum256(data)
+	return hex.EncodeToString(digest[:])
+}
+
+func normalizedEndpoint(endpoint string) string {
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return ""
+	}
+	u.Host = strings.ToLower(u.Host)
+	u.Path = strings.TrimRight(u.Path, "/")
+	u.RawQuery, u.Fragment, u.RawFragment = "", "", ""
+	u.User, u.ForceQuery = nil, false
+	return u.String()
 }
 
 func objectKey(digest string) (string, error) {

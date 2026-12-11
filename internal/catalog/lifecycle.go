@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 )
@@ -123,7 +122,20 @@ func scanEvidence(s scanner) (Evidence, error) {
 	return e, err
 }
 
+type ProfileBlock struct {
+	Profile string `json:"profile"`
+	Reason  string `json:"reason"`
+}
+
+type PromotionBlocked struct {
+	Profiles []ProfileBlock
+}
+
+func (*PromotionBlocked) Error() string { return ErrEvidence.Error() }
+func (*PromotionBlocked) Unwrap() error { return ErrEvidence }
+
 func requireEvidence(ctx context.Context, tx *sql.Tx, current Release, policy Namespace, now time.Time) error {
+	var blocked []ProfileBlock
 	for _, profile := range policy.RequiredProfiles {
 		row := tx.QueryRowContext(ctx, `SELECT body FROM evidence WHERE release_id=$1 AND profile=$2
 			ORDER BY observed_at DESC,actor,run_id LIMIT 1`, current.ID, profile)
@@ -131,15 +143,30 @@ func requireEvidence(ctx context.Context, tx *sql.Tx, current Release, policy Na
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
-		if errors.Is(err, ErrNotFound) || e.Result != "pass" || !e.ExpiresAt.After(now) ||
-			e.Candidate != current.EvidenceDigest() {
-			return fmt.Errorf("%w: %s", ErrEvidence, profile)
+		reason := ""
+		switch {
+		case errors.Is(err, ErrNotFound):
+			reason = "unobserved"
+		case !e.ExpiresAt.After(now):
+			reason = "expired"
+		case e.Candidate != current.EvidenceDigest():
+			reason = "artifact_mismatch"
+		case e.Result == "fail":
+			reason = "observed_failure"
+		case e.Result != "pass":
+			reason = "inconclusive"
 		}
 		for _, rule := range policy.EvidencePolicies {
-			if rule.Profile == profile && !rule.accepts(e, current, now) {
-				return fmt.Errorf("%w: signed report for %s does not meet the current policy", ErrEvidence, profile)
+			if reason == "" && rule.Profile == profile && !rule.accepts(e, current, now) {
+				reason = "policy_mismatch"
 			}
 		}
+		if reason != "" {
+			blocked = append(blocked, ProfileBlock{Profile: profile, Reason: reason})
+		}
+	}
+	if len(blocked) != 0 {
+		return &PromotionBlocked{Profiles: blocked}
 	}
 	return nil
 }
@@ -229,7 +256,10 @@ func (d *DB) transition(ctx context.Context, id, actor, reason, action string, a
 			return err
 		}
 		result, err = readRelease(ctx, tx, id)
-		return err
+		if err != nil {
+			return err
+		}
+		return putSearchRelease(ctx, tx, result)
 	})
 	return result, err
 }

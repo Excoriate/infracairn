@@ -103,19 +103,9 @@ func generateEvidenceKey(args []string, out, stderr io.Writer) int {
 	}
 	key := ed25519.NewKeyFromSeed(private)
 	public := key.Public().(ed25519.PublicKey)
-	f, err := os.OpenFile(*path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if err != nil {
-		return writeFailure(stderr, usage("The key output must be a new private file. Existing paths are kept intact."))
-	}
 	value := base64.RawURLEncoding.EncodeToString(private) + "\n"
-	if _, err := f.WriteString(value); err != nil {
-		f.Close()
-		os.Remove(*path)
-		return writeFailure(stderr, usage("The private key file could not be written."))
-	}
-	if err := errors.Join(f.Sync(), f.Close()); err != nil {
-		os.Remove(*path)
-		return writeFailure(stderr, usage("The private key file could not be made durable."))
+	if err := writePrivateFile(*path, value); err != nil {
+		return writeFailure(stderr, usage("Cannot write the key. Use a new private file in a writable directory."))
 	}
 	return writeJSON(out, stderr, map[string]string{"ed25519_public_key": base64.RawURLEncoding.EncodeToString(public)})
 }

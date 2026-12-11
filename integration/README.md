@@ -1,14 +1,16 @@
 # Stock client integration
 
-Run the isolated Linux gate from a clean clone on macOS or Linux. It requires Python 3.11 or newer and a running local Linux Docker engine with Buildx and Linux/amd64 support, which may be emulated on Arm hosts.
+Run the stock-client wire suite and cold restore gate from a clean clone on macOS or Linux. They require Python 3.11 or newer and a running local Linux Docker engine with Buildx and Linux/amd64 support, which may be emulated on Arm hosts.
 
 ```sh
 make integration-linux
 ```
 
-The direct entry point is `python3 integration/linux.py`. Preparation fetches Terraform 1.17.3 and OpenTofu 1.13.11, verifies the same archive SHA-256 digests as CI, and builds the registry from the checkout. The build pins the Go and Python base images by digest and installs OpenSSL and GnuPG from the base image's signed Debian repositories. The suite then runs with Docker network mode `none`, a read-only container filesystem, a temporary writable directory, and an unprivileged user. The host trust store stays untouched. The runner removes its labeled image and container. Docker's base image layers and build cache may remain.
+The direct entry point is `python3 integration/linux.py`. Preparation fetches Terraform 1.17.3 and OpenTofu 1.13.11, verifies the pinned archive SHA-256 digests, and builds the registry and cold restore test from the checkout. The build pins the Go and Python base images by digest and installs OpenSSL and GnuPG from the base image's signed Debian repositories.
 
-On Linux with Python 3.11 or newer, OpenSSL, GnuPG, Terraform, and OpenTofu already available, run the same suite directly. Put standalone CLI binaries on `PATH` so they can run with a fresh `HOME`. The GitHub workflow selects exact engine versions and verifies their archive SHA-256 digests.
+The wire suite runs first. The runner then starts a fresh container for `TestBundleColdRestoreClients` and requires an explicit pass for that test. Both containers run as UID and GID 65534 with all capabilities dropped, Docker network mode `none`, a read-only filesystem, and a writable temporary directory. The restore container maps its two fixture hostnames to loopback and allows the unprivileged test server to bind HTTPS port 443 within its own network namespace. The host trust store stays untouched. The runner removes the containers and image it labeled for the run. Docker's base image layers and build cache may remain.
+
+On Linux with Python 3.11 or newer, OpenSSL, GnuPG, Terraform, and OpenTofu already available, run the wire suite and engine constraint check directly. Put standalone CLI binaries on `PATH` so they can run with a fresh `HOME`.
 
 ```sh
 make integration
@@ -27,8 +29,10 @@ The test starts the supplied server binary on loopback with a disposable CA, rea
 - Both engines install an inert provider archive through the native signed distribution path and record its expected archive digest. Both install an upstream-addressed provider through the network mirror while preserving its readonly lock. The mirror configuration contains no direct fallback.
 - The registry rejects an invalid signature at publication and refuses to serve an artifact after its stored bytes change. A deprecation persists across restart and still permits delivery. Once revoked, an earlier download capability fails, the release cannot be promoted again, and the audit contains the supervised release transitions.
 
-Each CLI uses a fresh temporary working directory and configuration. Only module-only configurations reach `validate`. The provider archives are signed throwaway fixtures, and the suite never runs them or applies infrastructure. The test removes its private keys, data directories, and credentials on completion.
+The cold restore gate exports an exact install set, verifies it against independent checkpoint trust, imports it into a fresh sealed registry, and shuts down the source before installation. Both stock clients resolve the intended root and exact nested modules over the retained HTTPS origin. Each client also generates a provider lock at a separate native provider origin, then installs through the recovered mirror with `-lockfile=readonly` and no direct fallback. It verifies the original provider address, signed archive checksum, installed executable bytes, and exact original lock bytes after installation.
+
+Each CLI uses a fresh temporary working directory and configuration. Only module-only configurations reach `validate`. The provider archives are signed throwaway fixtures used to qualify installation. The tests remove their private keys, data directories, and credentials on completion.
 
 ## Evidence boundary
 
-The gate covers an actual registry process, one filesystem plus SQLite installation, and the reported client versions on the platform where it runs. Restore, cloud identity, replication, web accessibility, throughput, and broader engine compatibility require separate checks. The native run routes ordinary external HTTP destinations through a closed proxy. The Docker gate also disables external networking for the test process and its subprocesses.
+The Docker gates cover actual registry processes, filesystem plus SQLite storage, and the reported stock client versions on Linux amd64. Cloud-backed restore, provider runtime, cloud identity, replication, web accessibility, throughput, and broader engine compatibility require separate checks. The direct wire suite routes ordinary external HTTP destinations through a closed proxy. The Docker gates disable external networking for the test processes and their subprocesses.

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react"
 
+export type ProfileBlock = { profile: string; reason: string }
+
 export class RequestError extends Error {
-  constructor(public status: number, public code: string, message: string) {
+  constructor(public status: number, public code: string, message: string, public profiles: ProfileBlock[] = []) {
     super(message)
     this.name = "RequestError"
   }
@@ -12,9 +14,11 @@ export async function request<T>(path: string, options: RequestInit = {}, accept
   headers.set("Accept", "application/json")
   const reply = await fetch(path, { ...options, headers, credentials: "same-origin", cache: "no-store" })
   if (!reply.ok) {
-    const body = await reply.json().catch(() => undefined) as { code?: string; message?: string; database?: string } | undefined
+    const body = await reply.json().catch(() => undefined) as { code?: string; message?: string; database?: string; profiles?: unknown } | undefined
     if (acceptUnavailable && reply.status === 503 && body?.database) return body as T
-    throw new RequestError(reply.status, body?.code ?? "", body?.message ?? `Registry request failed (${reply.status}).`)
+    const profiles = reply.status === 422 && body?.code === "evidence_required" && Array.isArray(body.profiles)
+      ? body.profiles.filter((entry): entry is ProfileBlock => entry && typeof entry.profile === "string" && typeof entry.reason === "string") : []
+    throw new RequestError(reply.status, body?.code ?? "", body?.message ?? `Registry request failed (${reply.status}).`, profiles)
   }
   if (reply.status === 204) return undefined as T
   return await reply.json() as T

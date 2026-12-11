@@ -40,21 +40,31 @@ Usage:
 Read:
   search [query]                 Search the visible registry catalog.
   show <release-id>              Inspect a release and visible evidence.
+  docs <release-id>              Inspect exact-version module documentation.
   versions --kind <kind> --namespace <ns> --name <name>
            [--system <system>] [--origin <hostname>]
                                  List visible versions of a package.
   compare <before-id> <after-id>  Compare two releases of one package.
   whoami                         Inspect the active identity and roles.
-  audit <namespace>              List visible namespace audit events.
+  audit <namespace>|--system     List visible namespace or system audit events.
+  namespace show <namespace>     Inspect an authorized namespace policy.
   status                         Inspect the registry and storage status.
   recovery                       Inspect the authenticated local recovery policy status.
   vcs jobs [job-id]              Inspect GitHub App staging receipts.
   mirror list                    List authorized upstream sync intents.
   mirror status <intent>         Inspect an intent and its current release.
+  provider schema --id <id>      List recorded provider schema contexts.
+           [--os <os> --arch <arch> --engine <engine> --engine-version <version>]
+                                 Request the exact observation for a context.
+  provider compare --os <os> --arch <arch> --engine <engine> --engine-version <version>
+                   <before-id> <after-id>
+                                 Compare provider interfaces in one context.
   constraints explain --file <file>
                                  Explain a supplied provider constraint set locally.
 
 Write:
+  provider record-schema --file <envelope.json> <id>
+                                 Record an artifact-bound schema observation.
   mirror sync <intent>           Verify upstream artifacts and stage a candidate.
   namespace configure --file <file> <namespace>
                                  Set a namespace configuration.
@@ -73,7 +83,11 @@ Write:
                                  Submit evidence for an exact release.
 
 Other:
+  auth workload --subject-token-file <file> --out <new-token-file>
+                                 Exchange an exact workload identity for a scoped registry token.
   bundle help                     Inspect signed transfer and recovery commands.
+  storage help                    Inspect local storage migration commands.
+  audit-copy help                 Inspect signed audit backup commands.
   version                         Print the client build version as JSON.
   help                            Print this help.
 
@@ -108,23 +122,25 @@ type globalOptions struct {
 }
 
 type invocation struct {
-	method    string
-	path      string
-	query     url.Values
-	body      io.Reader
-	mediaType string
-	recovery  string
-	validate  func(any) bool
-	close     func()
+	method        string
+	responseLimit int64
+	path          string
+	query         url.Values
+	body          io.Reader
+	mediaType     string
+	recovery      string
+	validate      func(any) bool
+	close         func()
 }
 
 type failure struct {
-	Code     string            `json:"code"`
-	Message  string            `json:"message"`
-	Status   int               `json:"status,omitempty"`
-	Outcome  string            `json:"operation_outcome,omitempty"`
-	Recovery string            `json:"recovery,omitempty"`
-	Checks   map[string]string `json:"checks,omitempty"`
+	Code     string                 `json:"code"`
+	Message  string                 `json:"message"`
+	Status   int                    `json:"status,omitempty"`
+	Outcome  string                 `json:"operation_outcome,omitempty"`
+	Recovery string                 `json:"recovery,omitempty"`
+	Checks   map[string]string      `json:"checks,omitempty"`
+	Profiles []catalog.ProfileBlock `json:"profiles,omitempty"`
 	exit     int
 }
 
@@ -181,6 +197,9 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	}
 	if args[0] == "constraints" {
 		return explainConstraints(args[1:], stdout, stderr)
+	}
+	if args[0] == "auth" {
+		return exchangeWorkload(ctx, opts, args[1:], stdout, stderr)
 	}
 	if len(args) > 1 && args[0] == "evidence" && args[1] == "keygen" {
 		return generateEvidenceKey(args[2:], stdout, stderr)
@@ -245,6 +264,15 @@ func parseInvocation(ctx context.Context, args []string) (invocation, *failure) 
 			return invocation{}, usage("Usage: infracairn show <release-id>")
 		}
 		return get("/api/v1/releases/"+rest[0], nil, releaseResult(rest[0])), nil
+	case "docs":
+		if len(rest) != 1 || !releaseIDPattern.MatchString(rest[0]) {
+			return invocation{}, usage("Usage: infracairn docs <release-id>")
+		}
+		return get("/api/v1/releases/"+rest[0]+"/documentation", nil, func(v any) bool {
+			m, ok := v.(map[string]any)
+			_, document := m["documentation"].(map[string]any)
+			return ok && m["release_id"] == rest[0] && document && stringFields(v, "archive_sha256")
+		}), nil
 	case "versions":
 		return versions(rest)
 	case "compare":
@@ -268,13 +296,13 @@ func parseInvocation(ctx context.Context, args []string) (invocation, *failure) 
 			})(v)
 		}), nil
 	case "audit":
-		if len(rest) != 1 || !catalog.ValidNamespace(rest[0]) {
-			return invocation{}, usage("Usage: infracairn audit <namespace>")
+		if len(rest) == 1 && rest[0] == "--system" {
+			return get("/api/v1/audit/system", nil, auditResult("")), nil
 		}
-		return get("/api/v1/namespaces/"+rest[0]+"/audit", nil, arrayField("events", func(event any) bool {
-			e, ok := event.(map[string]any)
-			return ok && e["namespace"] == rest[0] && stringFields(e, "id", "actor", "action", "time")
-		})), nil
+		if len(rest) != 1 || !catalog.ValidNamespace(rest[0]) {
+			return invocation{}, usage("Usage: infracairn audit <namespace> | --system")
+		}
+		return get("/api/v1/namespaces/"+rest[0]+"/audit", nil, auditResult(rest[0])), nil
 	case "status":
 		if len(rest) != 0 {
 			return invocation{}, usage("Usage: infracairn status")
@@ -300,6 +328,8 @@ func parseInvocation(ctx context.Context, args []string) (invocation, *failure) 
 		return namespace(rest)
 	case "mirror":
 		return mirrorCommand(rest)
+	case "provider":
+		return providerCommand(rest)
 	case "publish":
 		return publish(ctx, rest)
 	case "promote", "revoke", "deprecate":
@@ -309,6 +339,13 @@ func parseInvocation(ctx context.Context, args []string) (invocation, *failure) 
 	default:
 		return invocation{}, usage("Unknown command. Run infracairn help.")
 	}
+}
+
+func auditResult(namespace string) func(any) bool {
+	return arrayField("events", func(event any) bool {
+		e, ok := event.(map[string]any)
+		return ok && e["namespace"] == namespace && stringFields(e, "id", "actor", "action", "time")
+	})
 }
 
 func validVCSJob(value any) bool {
@@ -359,6 +396,11 @@ func validAddress(kind, ns, name, system, origin string) bool {
 
 func namespace(args []string) (invocation, *failure) {
 	const prompt = "Usage: infracairn namespace configure --file <file> <namespace>"
+	if len(args) == 2 && args[0] == "show" && catalog.ValidNamespace(args[1]) {
+		return get("/api/v1/namespaces/"+args[1], nil, func(v any) bool {
+			return namespaceResult(v, args[1])
+		}), nil
+	}
 	if len(args) == 0 || args[0] != "configure" {
 		return invocation{}, usage(prompt)
 	}
@@ -383,13 +425,17 @@ func namespace(args []string) (invocation, *failure) {
 	return invocation{
 		method: http.MethodPut, path: "/api/v1/namespaces/" + name,
 		body: strings.NewReader(string(data)), mediaType: "application/json",
-		recovery: "Check the namespace audit log before repeating this configuration write.",
+		recovery: "Run infracairn namespace show " + name + " and inspect the active policy before repeating the configuration write.",
 		validate: func(v any) bool {
-			result, ok := v.(map[string]any)
-			_, public := result["public"].(bool)
-			return ok && public && result["name"] == name
+			return namespaceResult(v, name)
 		},
 	}, nil
+}
+
+func namespaceResult(value any, name string) bool {
+	m, ok := value.(map[string]any)
+	_, public := m["public"].(bool)
+	return ok && m["name"] == name && public
 }
 
 func lifecycle(verb string, args []string) (invocation, *failure) {

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { RequestError, errorMessage, request, useResource } from "./api"
 import { Loading, Message, RequestFailure, Status, Time } from "./components"
 import { can, exactAddress, releaseURL } from "./model"
@@ -17,31 +17,31 @@ function RegistryOverview({ identity }: { identity?: Identity }) {
   const [auditRefresh, setAuditRefresh] = useState(0)
   const audit = useResource<{ events: AuditEvent[] }>(canReadAudit && auditScope ? `/api/v1/namespaces/${encodeURIComponent(auditScope)}/audit` : undefined, auditRefresh)
   return <>
-      {canReadStatus && <section className="operator-section" aria-labelledby="dependency-status">
-        <div className="section-lead section-lead--action"><div><h2 id="dependency-status">Dependency status</h2><p>Database readiness and configured storage backend.</p></div><button onClick={() => setRefresh(refresh + 1)}>Refresh status</button></div>
-        {info.pending && <Loading>Checking dependencies…</Loading>}
-        {info.error && <RequestFailure error={info.error} retry={() => setRefresh(refresh + 1)} />}
-        {info.data && <dl className="reference-list"><div><dt>Catalog database</dt><dd><Status tone={info.data.database === "ready" ? "positive" : "danger"}>{info.data.database === "ready" ? "Ready" : "Unavailable"}</Status></dd></div><div><dt>Storage configuration</dt><dd>{({ filesystem: "Local filesystem", s3: "Amazon S3", azure: "Azure Blob" })[info.data.storage] ?? info.data.storage}
-          <Status tone={info.data.storage_status === "ready" ? "positive" : info.data.storage_status === "unavailable" ? "danger" : "neutral"}>{info.data.storage_status === "ready" ? "Ready" : info.data.storage_status === "unavailable" ? "Unavailable" : "Readiness unknown"}</Status></dd></div></dl>}
-      </section>}
-      {canReadAudit && <section className="operator-section" aria-labelledby="audit-title">
-        <div className="section-lead"><h2 id="audit-title">Audit history</h2><p>Look up publication and lifecycle decisions for a permitted namespace.</p></div>
-        <form className="audit-search" onSubmit={(event) => { event.preventDefault(); setAuditScope(namespace.trim()); setAuditRefresh(auditRefresh + 1) }}>
-          <label htmlFor="audit-namespace">Namespace<input id="audit-namespace" required maxLength={63} value={namespace} onChange={(event) => setNamespace(event.target.value)} /></label>
-          <button type="submit" className="button-primary">Show events</button>
-        </form>
-        {audit.pending && <Loading>Loading audit events…</Loading>}
-        {audit.error && <RequestFailure error={audit.error} retry={() => setAuditRefresh(auditRefresh + 1)} />}
-        {audit.data && !audit.data.events?.length && <Message title="No audit events returned"><p>There are no recorded events for this namespace in the current response.</p></Message>}
-        {Boolean(audit.data?.events?.length) && <ol className="audit-events">
-          {audit.data?.events.map((event) => <li key={event.id}><span className="audit-marker" aria-hidden="true" /><div>
-            <strong>{event.action.replaceAll(".", " ").replaceAll("_", " ")}</strong>
-            <span>{event.actor} · <Time date={event.time} /></span>
-            {event.reason && <p>{event.reason}</p>}
-            {event.release_id && <Link href={releaseURL(event.release_id)}>Open release →</Link>}
-          </div></li>)}
-        </ol>}
-      </section>}
+    {canReadStatus && <section className="operator-section" aria-labelledby="dependency-status">
+      <div className="section-lead section-lead--action"><div><h2 id="dependency-status">Dependency status</h2><p>Database readiness and configured storage backend.</p></div><button onClick={() => setRefresh(refresh + 1)}>Refresh status</button></div>
+      {info.pending && <Loading>Checking dependencies…</Loading>}
+      {info.error && <RequestFailure error={info.error} retry={() => setRefresh(refresh + 1)} />}
+      {info.data && <dl className="reference-list"><div><dt>Catalog database</dt><dd><Status tone={info.data.database === "ready" ? "positive" : "danger"}>{info.data.database === "ready" ? "Ready" : "Unavailable"}</Status></dd></div><div><dt>Storage configuration</dt><dd>{({ filesystem: "Local filesystem", s3: "Amazon S3", azure: "Azure Blob" })[info.data.storage] ?? info.data.storage}
+        <Status tone={info.data.storage_status === "ready" ? "positive" : info.data.storage_status === "unavailable" ? "danger" : "neutral"}>{info.data.storage_status === "ready" ? "Ready" : info.data.storage_status === "unavailable" ? "Unavailable" : "Readiness unknown"}</Status></dd></div></dl>}
+    </section>}
+    {canReadAudit && <section className="operator-section" aria-labelledby="audit-title">
+      <div className="section-lead"><h2 id="audit-title">Audit history</h2><p>Look up publication and lifecycle decisions for a permitted namespace.</p></div>
+      <form className="audit-search" onSubmit={(event) => { event.preventDefault(); setAuditScope(namespace.trim()); setAuditRefresh(auditRefresh + 1) }}>
+        <label htmlFor="audit-namespace">Namespace<input id="audit-namespace" required maxLength={63} value={namespace} onChange={(event) => setNamespace(event.target.value)} /></label>
+        <button type="submit" className="button-primary">Show events</button>
+      </form>
+      {audit.pending && <Loading>Loading audit events…</Loading>}
+      {audit.error && <RequestFailure error={audit.error} retry={() => setAuditRefresh(auditRefresh + 1)} />}
+      {audit.data && !audit.data.events?.length && <Message title="No audit events returned"><p>There are no recorded events for this namespace in the current response.</p></Message>}
+      {Boolean(audit.data?.events?.length) && <ol className="audit-events">
+        {audit.data?.events.map((event) => <li key={event.id}><span className="audit-marker" aria-hidden="true" /><div>
+          <strong>{event.action.replaceAll(".", " ").replaceAll("_", " ")}</strong>
+          <span>{event.actor} · <Time date={event.time} /></span>
+          {event.reason && <p>{event.reason}</p>}
+          {event.release_id && <Link href={releaseURL(event.release_id)}>Open release →</Link>}
+        </div></li>)}
+      </ol>}
+    </section>}
   </>
 }
 
@@ -87,6 +87,12 @@ function operationsURL(view: string, id?: string): string {
   return `/operate?${query}`
 }
 
+function RecordHeading({ children }: { children: string }) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { heading.current?.focus({ preventScroll: true }) }, [])
+  return <h3 ref={heading} tabIndex={-1} className="coordinate">{children}</h3>
+}
+
 function MirrorState({ intent }: { intent: MirrorIntent }) {
   const state = intent.release?.state
   return <>
@@ -104,10 +110,24 @@ function MirrorDetail({ initial, identity }: { initial: MirrorIntent; identity?:
   const endpoint = `/api/v1/mirror-intents/${encodeURIComponent(intent.id)}`
   const address = exactAddress(intent.address, window.location.host)
   const canSync = can(identity, "publisher", intent.address.namespace) && !intent.suppressed
+  const checkButton = useRef<HTMLButtonElement>(null)
+  const confirmButton = useRef<HTMLButtonElement>(null)
+  const reviewButton = useRef<HTMLButtonElement>(null)
+  const returnFocus = useRef<"check" | "review" | undefined>(undefined)
+
+  useEffect(() => {
+    if (phase === "review") confirmButton.current?.focus()
+    if ((phase === "idle" || phase === "uncertain") && returnFocus.current) {
+      const target = returnFocus.current === "check" ? checkButton : reviewButton
+      returnFocus.current = undefined
+      target.current?.focus()
+    }
+  }, [phase])
 
   async function check() {
     const fromUncertain = phase === "uncertain"
     if (phase !== "idle" && !fromUncertain) return
+    returnFocus.current = "check"
     setPhase("checking")
     setNotice(undefined)
     try {
@@ -127,6 +147,7 @@ function MirrorDetail({ initial, identity }: { initial: MirrorIntent; identity?:
 
   async function sync() {
     if (!canSync || phase !== "review") return
+    returnFocus.current = "check"
     setPhase("sending")
     setNotice(undefined)
     try {
@@ -150,7 +171,7 @@ function MirrorDetail({ initial, identity }: { initial: MirrorIntent; identity?:
   }
 
   return <div className="operator-record">
-    <h3 className="coordinate">{address}</h3>
+    <RecordHeading>{address}</RecordHeading>
     <p className="operator-facts"><code>{intent.version}</code><MirrorState intent={intent} /></p>
     <div role="status" className={notice?.tone === "danger" ? "form-error" : undefined}>{notice?.text}</div>
     <dl className="reference-list">
@@ -163,11 +184,14 @@ function MirrorDetail({ initial, identity }: { initial: MirrorIntent; identity?:
     </dl>
     {phase === "review" ? <div className="operator-confirm">
       <h4>Confirm exact mirror sync</h4>
-      <p>Request the required platform archives for <code>{address}</code> version <code>{intent.version}</code>. A new verified import is staged as a candidate; promotion is a separate operation.</p>
-      <div className="operator-facts"><button className="button-primary" onClick={() => void sync()}>Confirm sync</button><button onClick={() => setPhase("idle")}>Cancel</button></div>
+      <p>Request the required platform archives for <code>{address}</code> version <code>{intent.version}</code>. A new verified import is staged as a candidate. Promotion is a separate operation.</p>
+      <div className="operator-facts"><button ref={confirmButton} className="button-primary" onClick={() => void sync()}>Confirm sync</button><button onClick={() => {
+        returnFocus.current = "review"
+        setPhase("idle")
+      }}>Cancel</button></div>
     </div> : <div className="operator-facts">
-      <button onClick={() => void check()} disabled={phase === "checking" || phase === "sending"}>{phase === "checking" ? "Checking registry…" : "Check registry state"}</button>
-      {canSync && phase === "idle" && <button className="button-primary" onClick={() => setPhase("review")}>Review sync</button>}
+      <button ref={checkButton} onClick={() => void check()} disabled={phase === "checking" || phase === "sending"}>{phase === "checking" ? "Checking registry…" : "Check registry state"}</button>
+      {canSync && phase === "idle" && <button ref={reviewButton} className="button-primary" onClick={() => setPhase("review")}>Review sync</button>}
       {phase === "sending" && <Loading>Requesting sync…</Loading>}
     </div>}
   </div>
@@ -182,7 +206,7 @@ function Mirrors({ record, identity }: { record?: string; identity?: Identity })
   const resource = record ? detail : listing
   return <section className="operator-section" aria-labelledby="mirror-operations">
     <div className="section-lead section-lead--action"><div><h2 id="mirror-operations">Mirror intents</h2><p>Inspect exact origin versions and the platform archives configured for import.</p></div>
-      {record ? <Link href={operationsURL("mirrors")} stay>All intents</Link> : <button onClick={retry}>Refresh intents</button>}
+      <div className="operator-facts">{record ? <Link href={operationsURL("mirrors")} stay>All intents</Link> : <button onClick={retry}>Refresh intents</button>}</div>
     </div>
     {resource.pending && <Loading>Loading mirror intents…</Loading>}
     {resource.error && <RequestFailure error={resource.error} retry={retry} />}
@@ -195,7 +219,7 @@ function Mirrors({ record, identity }: { record?: string; identity?: Identity })
 }
 
 function DeliveryState({ state }: { state: string }) {
-  const labels: Record<string, string> = { queued: "Queued", running: "Processing", staged: "Candidate staged", failed: "Failed" }
+  const labels: Record<string, string> = { queued: "Queued", working: "Processing", staged: "Candidate staged", failed: "Failed" }
   return <Status tone={state === "failed" ? "danger" : state === "staged" ? "positive" : "neutral"}>{labels[state] ?? state}</Status>
 }
 
@@ -209,7 +233,7 @@ function Deliveries({ record }: { record?: string }) {
   const delivery = detail.data
   return <section className="operator-section" aria-labelledby="source-deliveries">
     <div className="section-lead section-lead--action"><div><h2 id="source-deliveries">Source deliveries</h2><p>Inspect recorded GitHub App work from tag receipt to candidate staging.</p></div>
-      {record && <Link href={operationsURL("deliveries")} stay>All deliveries</Link>}<button onClick={retry}>{record ? "Refresh delivery" : "Refresh deliveries"}</button>
+      <div className="operator-facts">{record && <Link href={operationsURL("deliveries")} stay>All deliveries</Link>}<button onClick={retry}>{record ? "Refresh delivery" : "Refresh deliveries"}</button></div>
     </div>
     {resource.pending && <Loading>Loading source deliveries…</Loading>}
     {resource.error && <RequestFailure error={resource.error} retry={retry} />}
@@ -218,7 +242,7 @@ function Deliveries({ record }: { record?: string }) {
       <div className="operator-facts"><DeliveryState state={job.state} /><Time date={new Date(job.enqueued_at_ms).toISOString()} /></div>
     </li>)}</ul> : <Message title="No source deliveries returned"><p>Recorded source deliveries will appear here when the registry receives them.</p></Message>)}
     {delivery && <div className="operator-record">
-      <h3 className="coordinate">{delivery.namespace} / {delivery.tag}</h3>
+      <RecordHeading>{`${delivery.namespace} / ${delivery.tag}`}</RecordHeading>
       <p className="operator-facts"><code>{delivery.version}</code><DeliveryState state={delivery.state} /></p>
       <dl className="reference-list">
         <div><dt>Job ID</dt><dd><code>{delivery.id}</code></dd></div>

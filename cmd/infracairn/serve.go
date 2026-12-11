@@ -121,24 +121,25 @@ func serve(ctx context.Context, args []string) error {
 		return fmt.Errorf("catalog initialization failed for %s; check the database endpoint and effective grants (%T)", driver, err)
 	}
 	defer db.Close()
-	storage := env("INFRACAIRN_STORAGE", "filesystem")
-	connectionString, err := envSecret("INFRACAIRN_AZURE_CONNECTION_STRING")
+	storageConfig, err := runtimeStorageConfig(*data, staging)
 	if err != nil {
 		return err
 	}
-	store, err := blob.OpenStore(start, blob.Config{
-		Backend: storage, Directory: filepath.Join(*data, "objects"), SpoolDirectory: staging,
-		S3Bucket: os.Getenv("INFRACAIRN_S3_BUCKET"), S3Region: os.Getenv("INFRACAIRN_S3_REGION"),
-		S3Endpoint: os.Getenv("INFRACAIRN_S3_ENDPOINT"), S3UsePathStyle: envBool("INFRACAIRN_S3_USE_PATH_STYLE"),
-		AzureContainer: os.Getenv("INFRACAIRN_AZURE_CONTAINER"), AzureEndpoint: os.Getenv("INFRACAIRN_AZURE_ENDPOINT"),
-		AzureConnectionString: connectionString,
-	})
+	storage := storageConfig.Backend
+	store, err := blob.OpenStore(start, storageConfig)
 	if err != nil {
 		return fmt.Errorf("cannot configure %s storage; check backend and identity settings (%T)", storage, err)
 	}
-	const probe = "InfraCairn storage readiness v1\n"
-	probeDigest := catalog.Digest([]byte(probe))
-	if err := store.Put(start, probeDigest, strings.NewReader(probe), int64(len(probe))); err != nil {
+	storageID, err := blob.LocationID(store)
+	if err != nil {
+		return err
+	}
+	if err := db.BindMigrationStore(start, storageID); err != nil {
+		return fmt.Errorf("storage binding failed; inspect infracairn storage status and use the registered active backend (%w)", err)
+	}
+	ctx = catalog.WithMigrationStore(ctx, storageID)
+	probeDigest := catalog.Digest([]byte(storageProbeContent))
+	if err := store.Put(start, probeDigest, strings.NewReader(storageProbeContent), int64(len(storageProbeContent))); err != nil {
 		return fmt.Errorf("storage preflight failed for %s; check permissions and readability at configured endpoint (%T)", storage, err)
 	}
 	state, err := db.Recovery(start)
@@ -173,7 +174,7 @@ func serve(ctx context.Context, args []string) error {
 	handler, err := httpapi.New(httpapi.Config{DB: db, Blobs: store, Auth: auth, Seal: seal, BaseURL: *public,
 		AllowLocalHTTP: *allowLocal, Web: ui, Logger: logger, UploadDir: staging, Storage: storage,
 		TrustedKeys: keys, ProbeDigest: probeDigest, Identity: federation, BrowserOIDC: browserOIDC,
-		RecoveryTrust: recoveryTrust, VCS: github, MirrorSync: mirrors})
+		RecoveryTrust: recoveryTrust, VCS: github, MirrorSync: mirrors, StorageID: storageID})
 	if err != nil {
 		return err
 	}

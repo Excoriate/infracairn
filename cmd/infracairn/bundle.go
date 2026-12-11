@@ -399,7 +399,11 @@ func bundleRead(ctx context.Context, operation string, args []string) (any, erro
 	for _, evidence := range m.Evidence {
 		input.Evidence = append(input.Evidence, catalog.RecoveryEvidence{ReleaseID: evidence.ReleaseID, Records: evidence.Records})
 	}
-	result.Applied, err = db.ApplyRecovery(ctx, input, catalogRecoveryTrust(trust), "local-bundle-operator")
+	storageID, err := blob.LocationID(store)
+	if err != nil {
+		return nil, err
+	}
+	result.Applied, err = db.ApplyRecovery(catalog.WithMigrationStore(ctx, storageID), input, catalogRecoveryTrust(trust), "local-bundle-operator")
 	if err != nil {
 		return nil, err
 	}
@@ -476,18 +480,11 @@ func openBundleDB(ctx context.Context, dataDir string, create bool) (*catalog.DB
 }
 
 func openBundleStorage(ctx context.Context, dataDir string) (blob.Store, error) {
-	connection, err := envSecret("INFRACAIRN_AZURE_CONNECTION_STRING")
+	cfg, err := runtimeStorageConfig(dataDir, env("INFRACAIRN_UPLOAD_DIR", filepath.Join(dataDir, "staging")))
 	if err != nil {
 		return nil, err
 	}
-	return blob.OpenStore(ctx, blob.Config{
-		Backend: env("INFRACAIRN_STORAGE", "filesystem"), Directory: filepath.Join(dataDir, "objects"),
-		SpoolDirectory: env("INFRACAIRN_UPLOAD_DIR", filepath.Join(dataDir, "staging")),
-		S3Bucket:       os.Getenv("INFRACAIRN_S3_BUCKET"), S3Region: os.Getenv("INFRACAIRN_S3_REGION"),
-		S3Endpoint: os.Getenv("INFRACAIRN_S3_ENDPOINT"), S3UsePathStyle: envBool("INFRACAIRN_S3_USE_PATH_STYLE"),
-		AzureContainer: os.Getenv("INFRACAIRN_AZURE_CONTAINER"), AzureEndpoint: os.Getenv("INFRACAIRN_AZURE_ENDPOINT"),
-		AzureConnectionString: connection,
-	})
+	return blob.OpenStore(ctx, cfg)
 }
 
 func openRegularBundleFile(path string) (*os.File, error) {

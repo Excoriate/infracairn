@@ -45,7 +45,7 @@ func inspectZIP(ctx context.Context, input Input, expandedLimit int64, visit vis
 	}
 	defer f.Close()
 
-	z, err := OpenCheckedZIP(f, input.Size)
+	z, err := OpenCheckedZIP(f, input.Size, maxArchiveEntries, 4<<20)
 	if err != nil {
 		return err
 	}
@@ -80,9 +80,10 @@ func inspectZIP(ctx context.Context, input Input, expandedLimit int64, visit vis
 }
 
 // OpenCheckedZIP validates the bounded directory before archive/zip allocates
-// its entry list. Its caller owns the source and still validates members.
-func OpenCheckedZIP(source io.ReaderAt, size int64) (*zip.Reader, error) {
-	expected, err := zipDirectoryCount(source, size)
+// its entry list. The caller supplies limits, owns the source, and still
+// validates members against its archive profile.
+func OpenCheckedZIP(source io.ReaderAt, size int64, maxEntries int, maxDirectoryBytes int64) (*zip.Reader, error) {
+	expected, err := zipDirectoryCount(source, size, maxEntries, maxDirectoryBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -96,11 +97,10 @@ func OpenCheckedZIP(source io.ReaderAt, size int64) (*zip.Reader, error) {
 // zipDirectoryCount bounds allocations made inside zip.NewReader before it
 // returns its file list. Only single-disk, non-ZIP64 streams fit this upload
 // profile. The standard library still decodes the ZIP and validates member CRCs.
-func zipDirectoryCount(r io.ReaderAt, size int64) (int, error) {
+func zipDirectoryCount(r io.ReaderAt, size int64, maxEntries int, maxDirectoryBytes int64) (int, error) {
 	const (
 		endBytes       = 22
 		maxComment     = 65535
-		maxDirectory   = 4 << 20
 		directoryMagic = 0x06054b50
 	)
 	if size < endBytes {
@@ -121,8 +121,8 @@ func zipDirectoryCount(r io.ReaderAt, size int64) (int, error) {
 		records := binary.LittleEndian.Uint16(end[10:])
 		directorySize := int64(binary.LittleEndian.Uint32(end[12:]))
 		directoryOffset := int64(binary.LittleEndian.Uint32(end[16:]))
-		if disk != 0 || directoryDisk != 0 || recordsOnDisk != records || records == 0 || records > maxArchiveEntries ||
-			directorySize > maxDirectory || directorySize < int64(records)*46 ||
+		if disk != 0 || directoryDisk != 0 || recordsOnDisk != records || records == 0 || int(records) > maxEntries ||
+			directorySize > maxDirectoryBytes || directorySize < int64(records)*46 ||
 			directoryOffset+directorySize != size-int64(len(end)) {
 			return 0, invalid("ZIP directory exceeds limits or uses an unsupported format")
 		}

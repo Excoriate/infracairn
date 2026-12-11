@@ -38,6 +38,7 @@ type Config struct {
 	Web            fs.FS
 	Logger         *slog.Logger
 	Storage        string
+	StorageID      string
 	ProbeDigest    string
 	UploadDir      string
 	UploadLimit    int64
@@ -48,10 +49,11 @@ type Config struct {
 }
 
 type server struct {
-	config Config
-	base   *url.URL
-	router *http.ServeMux
-	now    func() time.Time
+	config        Config
+	base          *url.URL
+	router        *http.ServeMux
+	now           func() time.Time
+	schemaWorkers chan struct{}
 }
 
 func New(config Config) (http.Handler, error) {
@@ -73,7 +75,8 @@ func New(config Config) (http.Handler, error) {
 		config.UploadLimit = 1 << 30
 	}
 	base.Path = ""
-	s := &server{config: config, base: base, router: http.NewServeMux(), now: time.Now}
+	s := &server{config: config, base: base, router: http.NewServeMux(), now: time.Now,
+		schemaWorkers: make(chan struct{}, 2)}
 	s.routes()
 	return s, nil
 }
@@ -99,6 +102,10 @@ func (s *server) routes() {
 	m.HandleFunc("GET /api/v1/catalog", s.catalog)
 	m.HandleFunc("GET /api/v1/releases", s.listReleases)
 	m.HandleFunc("GET /api/v1/releases/{id}", s.release)
+	m.HandleFunc("GET /api/v1/releases/{id}/documentation", s.moduleDocumentation)
+	m.HandleFunc("GET /api/v1/releases/{id}/provider-schema", s.getProviderSchemas)
+	m.HandleFunc("POST /api/v1/releases/{id}/provider-schema", s.recordProviderSchema)
+	m.HandleFunc("GET /api/v1/provider-schema/compare", s.compareProviderSchemas)
 	m.HandleFunc("GET /api/v1/compare", s.compare)
 	m.HandleFunc("GET /api/v1/whoami", s.whoami)
 	m.HandleFunc("GET /auth/oidc/start", s.oidcStart)
@@ -115,7 +122,9 @@ func (s *server) routes() {
 	m.HandleFunc("GET /api/v1/vcs/jobs/{id}", s.vcsJob)
 	m.HandleFunc("POST /hooks/github", s.githubWebhook)
 	m.HandleFunc("PUT /api/v1/namespaces/{ns}", s.configureNamespace)
+	m.HandleFunc("GET /api/v1/namespaces/{ns}", s.getNamespace)
 	m.HandleFunc("GET /api/v1/namespaces/{ns}/audit", s.audit)
+	m.HandleFunc("GET /api/v1/audit/system", s.systemAudit)
 	m.HandleFunc("POST /api/v1/releases", s.stage)
 	m.HandleFunc("POST /api/v1/releases/{id}/promote", s.promote)
 	m.HandleFunc("POST /api/v1/releases/{id}/revoke", s.revoke)
@@ -125,6 +134,9 @@ func (s *server) routes() {
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if s.config.StorageID != "" {
+		r = r.WithContext(catalog.WithMigrationStore(r.Context(), s.config.StorageID))
+	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Frame-Options", "DENY")
@@ -274,6 +286,7 @@ func decode(reader io.Reader, dest any) error {
 }
 
 func (s *server) failure(w http.ResponseWriter, err error) {
+	var promotion *catalog.PromotionBlocked
 	switch {
 	case errors.Is(err, catalog.ErrNotFound):
 		writeProblem(w, http.StatusNotFound, "not_found", "Resource not found.")
@@ -281,6 +294,11 @@ func (s *server) failure(w http.ResponseWriter, err error) {
 		writeProblem(w, http.StatusConflict, "content_conflict", "This identity already refers to different content.")
 	case errors.Is(err, catalog.ErrState):
 		writeProblem(w, http.StatusConflict, "invalid_state", "The release state does not permit this operation.")
+	case errors.As(err, &promotion):
+		writeJSON(w, http.StatusUnprocessableEntity, struct {
+			problem
+			Profiles []catalog.ProfileBlock `json:"profiles"`
+		}{problem{"evidence_required", "Resolve the listed compatibility profiles before promotion."}, promotion.Profiles})
 	case errors.Is(err, catalog.ErrEvidence):
 		writeProblem(w, http.StatusUnprocessableEntity, "evidence_required", "Required evidence is absent, invalid or expired.")
 	case errors.Is(err, catalog.ErrRecoverySealed):
@@ -289,6 +307,10 @@ func (s *server) failure(w http.ResponseWriter, err error) {
 		writeProblem(w, http.StatusServiceUnavailable, "recovery_trust_required", "This catalog needs a matching independent recovery checkpoint.")
 	case errors.Is(err, catalog.ErrRecoveryLease):
 		writeProblem(w, http.StatusServiceUnavailable, "recovery_lease_invalid", "The recovery policy lease is outside its validity window.")
+	case errors.Is(err, catalog.ErrMigrationFrozen):
+		writeProblem(w, http.StatusConflict, "storage_publish_frozen", "Storage cutover is in progress. Existing versions remain available on the active store.")
+	case errors.Is(err, catalog.ErrMigrationStore):
+		writeProblem(w, http.StatusServiceUnavailable, "storage_target_changed", "This replica needs the catalog's current active storage configuration.")
 	default:
 		s.config.Logger.Error("registry operation failed", "error_type", fmt.Sprintf("%T", err))
 		writeProblem(w, http.StatusServiceUnavailable, "operation_unavailable", "The registry could not complete this operation. Retry or check operator diagnostics.")

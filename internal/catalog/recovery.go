@@ -65,6 +65,9 @@ func guardCatalogWrite(ctx context.Context, tx *sql.Tx) error {
 	if err := lockRecovery(ctx, tx); err != nil {
 		return err
 	}
+	if err := guardMigrationWrite(ctx, tx); err != nil {
+		return err
+	}
 	var sealed bool
 	if err := tx.QueryRowContext(ctx, `SELECT sealed FROM recovery_control WHERE id=1`).Scan(&sealed); err != nil {
 		return err
@@ -262,6 +265,9 @@ func (d *DB) ApplyRecovery(ctx context.Context, input RecoveryInput, trust Recov
 		if err := lockRecovery(ctx, tx); err != nil {
 			return err
 		}
+		if err := guardMigrationWrite(ctx, tx); err != nil {
+			return err
+		}
 		previous, err := readRecovery(ctx, tx)
 		if err != nil {
 			return err
@@ -387,8 +393,10 @@ func putRecoveredRelease(ctx context.Context, tx *sql.Tx, r Release) error {
 	if _, err := tx.ExecContext(ctx, "UPDATE releases SET deprecation=$1 WHERE id=$2", r.Annotation, r.ID); err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO recovery_projection(release_id) VALUES($1)", r.ID)
-	return err
+	if _, err := tx.ExecContext(ctx, "INSERT INTO recovery_projection(release_id) VALUES($1)", r.ID); err != nil {
+		return err
+	}
+	return putSearchRelease(ctx, tx, r)
 }
 
 func putRecoveredEvidence(ctx context.Context, tx *sql.Tx, id string, e Evidence) error {

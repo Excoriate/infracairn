@@ -11,6 +11,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -21,6 +23,9 @@ import (
 )
 
 const maxWebhook = 8 << 20
+const stagingRetention = 24 * time.Hour
+
+var stagingName = regexp.MustCompile(`^github-stage-[0-9]+$`)
 
 type Config struct {
 	Queue         *Queue
@@ -43,8 +48,8 @@ type Service struct {
 // New assembles push intake and reconciliation for an explicitly configured app.
 func New(c Config) (*Service, error) {
 	if c.Queue == nil || c.Source == nil || c.Catalog == nil || c.Blobs == nil ||
-		len(c.WebhookSecret) < 32 || len(c.WebhookSecret) > 1024 {
-		return nil, errors.New("GitHub App queue, source, catalog, blobs and webhook secret of 32 to 1024 bytes are required")
+		c.UploadDir == "" || len(c.WebhookSecret) < 32 || len(c.WebhookSecret) > 1024 {
+		return nil, errors.New("GitHub App queue, source, catalog, blobs, upload directory and a webhook secret of 32 to 1024 bytes are required")
 	}
 	if err := validateBindings(c.Bindings); err != nil {
 		return nil, err
@@ -53,9 +58,42 @@ func New(c Config) (*Service, error) {
 	for _, binding := range c.Bindings {
 		bindings[binding.key()] = binding
 	}
+	c.UploadDir = filepath.Join(c.UploadDir, "github-app")
+	if err := os.Mkdir(c.UploadDir, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+		return nil, err
+	}
+	info, err := os.Lstat(c.UploadDir)
+	if err != nil || !info.IsDir() || info.Mode().Perm() != 0700 {
+		return nil, errors.New("GitHub App staging must be a private directory")
+	}
 	c.WebhookSecret = append([]byte(nil), c.WebhookSecret...)
 	c.Bindings = nil
 	return &Service{config: c, bindings: bindings, slots: make(chan struct{}, 4), wake: make(chan struct{}, 1), now: time.Now}, nil
+}
+
+func (s *Service) pruneStaging(now time.Time) error {
+	entries, err := os.ReadDir(s.config.UploadDir)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || !stagingName.MatchString(entry.Name()) {
+			continue
+		}
+		info, err := entry.Info()
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if info.ModTime().Before(now.Add(-stagingRetention)) {
+			if err := os.RemoveAll(filepath.Join(s.config.UploadDir, entry.Name())); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 type pushEvent struct {
@@ -204,6 +242,9 @@ func (s *Service) Run(ctx context.Context) error {
 	for ctx.Err() == nil {
 		if now := s.now(); !now.Before(nextPrune) {
 			if err := s.config.Queue.prune(ctx, now); err != nil && ctx.Err() == nil {
+				return err
+			}
+			if err := s.pruneStaging(now); err != nil && ctx.Err() == nil {
 				return err
 			}
 			nextPrune = now.Add(time.Hour)

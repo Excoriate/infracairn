@@ -4,14 +4,17 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"math/big"
 	"net"
@@ -24,23 +27,33 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ProtonMail/go-crypto/openpgp"
+	"github.com/ProtonMail/go-crypto/openpgp/armor"
+	"github.com/ProtonMail/go-crypto/openpgp/packet"
+
 	"github.com/Excoriate/infracairn/internal/bundle"
 	"github.com/Excoriate/infracairn/internal/catalog"
 	"github.com/Excoriate/infracairn/internal/cli"
 	"github.com/Excoriate/infracairn/internal/ingest"
 )
 
-const recoveryFixtureOrigin = "registry.infracairn.invalid"
+const (
+	recoveryFixtureOrigin     = "registry.infracairn.invalid"
+	providerFixtureOrigin     = "upstream.infracairn.invalid"
+	providerFixtureSource     = providerFixtureOrigin + "/infra/fixture"
+	providerFixtureVersion    = "1.0.0"
+	providerFixtureExecutable = "terraform-provider-fixture_v" + providerFixtureVersion
+)
 
 type bundleFixture struct {
-	dataDir, trustPath, moduleSource, childSource string
+	origin, dataDir, trustPath, moduleSource, childSource string
 }
 
 func TestBundleOperatorRoundTrip(t *testing.T) {
-	testBundleRoundTrip(t, "terraform", "1.17.3", "linux_amd64")
+	testBundleRoundTrip(t, "terraform", "1.17.3", "linux_amd64", nil)
 }
 
-func testBundleRoundTrip(t *testing.T, engine, engineVersion, target string) bundleFixture {
+func testBundleRoundTrip(t *testing.T, engine, engineVersion, target string, provider *bundleProviderFixture) bundleFixture {
 	t.Helper()
 	root := t.TempDir()
 	t.Setenv("INFRACAIRN_DATABASE", "sqlite")
@@ -54,6 +67,9 @@ func testBundleRoundTrip(t *testing.T, engine, engineVersion, target string) bun
 	output "region" {
 		value = module.policy.region
 	}`
+	if provider != nil {
+		topCode += "\n" + providerFixtureHCL
+	}
 	childCode := `output "region" { value = "us-east-1" }`
 	db, err := openBundleDB(t.Context(), source, true)
 	if err != nil {
@@ -68,6 +84,11 @@ func testBundleRoundTrip(t *testing.T, engine, engineVersion, target string) bun
 	// A later compatible child exists at the source. Accurate exact
 	// projection depends on the explicit release selection below.
 	later, _ := publishModuleFixture(t, db, source, "policy", "2.2.0", childCode)
+	var providers []string
+	if provider != nil {
+		mirror := provider.publish(t, db, source, catalog.Mirror)
+		providers = []string{mirror.ID}
+	}
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -85,14 +106,17 @@ func testBundleRoundTrip(t *testing.T, engine, engineVersion, target string) bun
 
 	setFile := filepath.Join(root, "install-set.json")
 	writeFixtureJSON(t, setFile, bundle.InstallSet{Engine: engine, EngineVersion: engineVersion,
-		Targets: []string{target}, RootModules: []string{top.ID}})
+		Targets: []string{target}, RootModules: []string{top.ID}, Providers: providers})
 	archive := filepath.Join(root, "snapshot.tar")
 	exportArgs := []string{"export", "--out", archive, "--signer", signerPath,
 		"--registry", "main", "--scope", "restricted", "--origin", recoveryFixtureOrigin, "--epoch", "19",
 		"--namespace", "infra", "--release", top.ID, "--release", child.ID, "--install-set", setFile, "--data-dir", source}
+	for _, id := range providers {
+		exportArgs = append(exportArgs, "--release", id)
+	}
 	var issued bundleResult
 	callBundle(t, &issued, exportArgs...)
-	if len(issued.ReleaseIDs) != 2 || issued.InstallSet == nil || issued.Epoch != 19 || issued.Sealed {
+	if len(issued.ReleaseIDs) != 2+len(providers) || issued.InstallSet == nil || issued.Epoch != 19 || issued.Sealed {
 		t.Fatalf("export selected incorrect inventory: %+v", issued)
 	}
 	// The fixture simulates an operator obtaining and pinning the authenticated
@@ -152,13 +176,14 @@ func testBundleRoundTrip(t *testing.T, engine, engineVersion, target string) bun
 	if err := os.Rename(source, filepath.Join(root, "origin-offline")); err != nil {
 		t.Fatal(err)
 	}
-	return bundleFixture{dataDir: destination, trustPath: trustPath, moduleSource: topCode, childSource: childCode}
+	return bundleFixture{origin: recoveryFixtureOrigin, dataDir: destination, trustPath: trustPath,
+		moduleSource: topCode, childSource: childCode}
 }
 
 // Run in a Linux network namespace with no external interfaces, port 443
-// available on loopback, and an /etc/hosts entry mapping
-// registry.infracairn.invalid to 127.0.0.1. Supply pinned clients on PATH and
-// set INFRACAIRN_COLD_RESTORE_BINARY to the freshly built registry executable.
+// available on loopback, and /etc/hosts entries mapping registry.infracairn.invalid
+// and upstream.infracairn.invalid to 127.0.0.1. Supply pinned clients on PATH and set
+// INFRACAIRN_COLD_RESTORE_BINARY to the freshly built registry executable.
 func TestBundleColdRestoreClients(t *testing.T) {
 	binary := os.Getenv("INFRACAIRN_COLD_RESTORE_BINARY")
 	if binary == "" {
@@ -171,9 +196,11 @@ func TestBundleColdRestoreClients(t *testing.T) {
 	if err != nil || len(ifaces) != 1 || ifaces[0].Flags&net.FlagLoopback == 0 {
 		t.Fatal("cold restore fixture requires an isolated network namespace")
 	}
-	addresses, err := net.DefaultResolver.LookupIPAddr(t.Context(), recoveryFixtureOrigin)
-	if err != nil || len(addresses) != 1 || addresses[0].IP.String() != "127.0.0.1" {
-		t.Fatal("fixture DNS must map the retained registry origin to loopback")
+	for _, origin := range []string{recoveryFixtureOrigin, providerFixtureOrigin} {
+		addresses, err := net.DefaultResolver.LookupIPAddr(t.Context(), origin)
+		if err != nil || len(addresses) != 1 || addresses[0].IP.String() != "127.0.0.1" {
+			t.Fatalf("fixture DNS must map %s to loopback", origin)
+		}
 	}
 	for _, spec := range []struct{ name, engine string }{{"terraform", "terraform"}, {"tofu", "opentofu"}} {
 		t.Run(spec.name, func(t *testing.T) {
@@ -182,84 +209,288 @@ func TestBundleColdRestoreClients(t *testing.T) {
 				t.Fatal(err)
 			}
 			work := t.TempDir()
-			home := filepath.Join(work, "home")
-			if err := os.Mkdir(home, 0o700); err != nil {
-				t.Fatal(err)
-			}
 			cert, key, roots := bundleTLSFixture(t, work)
-			configPath := filepath.Join(home, "settings.tfrc")
-			if err := os.WriteFile(configPath, []byte("disable_checkpoint = true\n"), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			clientEnv := []string{"HOME=" + home, "PATH=" + os.Getenv("PATH"), "CHECKPOINT_DISABLE=1",
-				"TF_IN_AUTOMATION=1", "SSL_CERT_FILE=" + cert, "TF_CLI_CONFIG_FILE=" + configPath}
-			runClient := func(args ...string) []byte {
-				t.Helper()
-				ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
-				defer cancel()
-				run := exec.CommandContext(ctx, tool, args...)
-				run.Env, run.Dir = clientEnv, work
-				out, err := run.CombinedOutput()
-				if err != nil {
-					t.Fatalf("%s %s failed against the restored registry: %v", spec.name, args[0], err)
-				}
-				return out
-			}
+			runClient := bundleFixtureClient(t, tool, work, cert, "")
 			var version struct {
 				Version string `json:"terraform_version"`
 				Target  string `json:"platform"`
 			}
-			if err := json.Unmarshal(runClient("version", "-json"), &version); err != nil || version.Version == "" || version.Target == "" {
+			if err := json.Unmarshal(runClient.run(t, "version", "-json"), &version); err != nil || version.Version == "" || version.Target == "" {
 				t.Fatalf("cannot determine exact stock client version: %v", err)
 			}
-			fixture := testBundleRoundTrip(t, spec.engine, version.Version, version.Target)
-			stop := startBundleFixtureServer(t, binary, fixture, cert, key, roots)
-			defer stop()
-			main := `module "stack" {
+			t.Run("modules", func(t *testing.T) {
+				fixture := testBundleRoundTrip(t, spec.engine, version.Version, version.Target, nil)
+				stop := startBundleFixtureServer(t, binary, fixture, cert, key, roots)
+				defer stop()
+				testBundleColdModules(t, fixture, bundleFixtureClient(t, tool, t.TempDir(), cert, ""), spec.name, version.Version, version.Target)
+			})
+			t.Run("original-address-provider", func(t *testing.T) {
+				testBundleColdProvider(t, tool, binary, spec.engine, version.Version, version.Target, cert, key, roots)
+			})
+		})
+	}
+}
+
+const bundleRootModuleHCL = `module "stack" {
   source = "` + recoveryFixtureOrigin + `/infra/stack/azurerm"
   version = "1.0.0"
 }
 output "region" { value = module.stack.region }
 `
-			if err := os.WriteFile(filepath.Join(work, "main.tf"), []byte(main), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			runClient("init", "-backend=false", "-input=false", "-no-color")
-			runClient("validate", "-no-color")
-			var record struct {
-				Modules []struct{ Key, Version, Dir string }
-			}
-			inventory, err := os.ReadFile(filepath.Join(work, ".terraform", "modules", "modules.json"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := json.Unmarshal(inventory, &record); err != nil {
-				t.Fatal(err)
-			}
-			expected := map[string]struct{ version, source string }{
-				"stack":        {"1.0.0", fixture.moduleSource},
-				"stack.policy": {"2.0.1", fixture.childSource},
-			}
-			for _, m := range record.Modules {
-				if m.Key == "" {
-					continue
-				}
-				want, ok := expected[m.Key]
-				if !ok || m.Version != want.version || !filepath.IsLocal(m.Dir) {
-					t.Errorf("unexpected installed module record: %+v", m)
-					continue
-				}
-				actual, err := os.ReadFile(filepath.Join(work, m.Dir, "main.tf"))
-				if err != nil || string(actual) != want.source {
-					t.Errorf("installed bytes differ for %s: %v", m.Key, err)
-				}
-				delete(expected, m.Key)
-			}
-			if len(expected) != 0 {
-				t.Fatalf("missing %d exact dependent modules on cold install", len(expected))
-			}
-			t.Logf("%s %s restored the root and exact nested package on %s using the retained HTTPS origin", spec.name, version.Version, version.Target)
-		})
+
+const providerFixtureHCL = `terraform {
+  required_providers {
+    fixture = {
+      source  = "` + providerFixtureSource + `"
+      version = "` + providerFixtureVersion + `"
+    }
+  }
+}
+`
+
+type bundleColdClient struct {
+	tool, work string
+	env        []string
+}
+
+func bundleFixtureClient(t *testing.T, tool, work, cert, installation string) bundleColdClient {
+	t.Helper()
+	home := filepath.Join(work, "home")
+	if err := os.Mkdir(home, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	config := filepath.Join(home, "settings.tfrc")
+	if err := os.WriteFile(config, []byte("disable_checkpoint = true\n"+installation), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return bundleColdClient{tool, work, []string{"HOME=" + home, "PATH=" + os.Getenv("PATH"), "CHECKPOINT_DISABLE=1",
+		"TF_IN_AUTOMATION=1", "SSL_CERT_FILE=" + cert, "TF_CLI_CONFIG_FILE=" + config}}
+}
+
+func (c bundleColdClient) run(t *testing.T, args ...string) []byte {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, c.tool, args...)
+	command.Env, command.Dir = c.env, c.work
+	out, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s %s failed: %v", filepath.Base(c.tool), args[0], err)
+	}
+	return out
+}
+
+func testBundleColdModules(t *testing.T, fixture bundleFixture, client bundleColdClient, engine, version, target string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(client.work, "main.tf"), []byte(bundleRootModuleHCL), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	client.run(t, "init", "-backend=false", "-input=false", "-no-color")
+	client.run(t, "validate", "-no-color")
+	assertBundleColdModules(t, client.work, fixture)
+	t.Logf("%s %s restored the root and exact nested package on %s using the retained HTTPS origin", engine, version, target)
+}
+
+func assertBundleColdModules(t *testing.T, work string, fixture bundleFixture) {
+	t.Helper()
+	var record struct {
+		Modules []struct{ Key, Version, Dir string }
+	}
+	inventory, err := os.ReadFile(filepath.Join(work, ".terraform", "modules", "modules.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(inventory, &record); err != nil {
+		t.Fatal(err)
+	}
+	expected := map[string]struct{ version, source string }{
+		"stack":        {"1.0.0", fixture.moduleSource},
+		"stack.policy": {"2.0.1", fixture.childSource},
+	}
+	for _, m := range record.Modules {
+		if m.Key == "" {
+			continue
+		}
+		want, ok := expected[m.Key]
+		if !ok || m.Version != want.version || !filepath.IsLocal(m.Dir) {
+			t.Errorf("unexpected installed module record: %+v", m)
+			continue
+		}
+		actual, err := os.ReadFile(filepath.Join(work, m.Dir, "main.tf"))
+		if err != nil || string(actual) != want.source {
+			t.Errorf("installed bytes differ for %s: %v", m.Key, err)
+		}
+		delete(expected, m.Key)
+	}
+	if len(expected) != 0 {
+		t.Fatalf("missing %d exact dependent modules on cold install", len(expected))
+	}
+}
+
+func testBundleColdProvider(t *testing.T, tool, binary, engine, engineVersion, target, cert, key string, roots *x509.CertPool) {
+	t.Helper()
+	t.Setenv("INFRACAIRN_DATABASE", "sqlite")
+	t.Setenv("INFRACAIRN_STORAGE", "filesystem")
+	t.Setenv("INFRACAIRN_UPLOAD_DIR", "")
+	provider := newBundleProvider(t, target)
+	originData := t.TempDir()
+	db, err := openBundleDB(t.Context(), originData, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := db.ConfigureNamespace(t.Context(), catalog.Namespace{Name: "infra", Public: true}, "source-owner"); err != nil {
+		t.Fatal(err)
+	}
+	provider.publish(t, db, originData, catalog.Provider)
+	original := bundleFixtureClient(t, tool, t.TempDir(), cert, "provider_installation { direct {} }\n")
+	if err := os.WriteFile(filepath.Join(original.work, "main.tf"), []byte(providerFixtureHCL), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	func() {
+		stop := startBundleFixtureServer(t, binary, bundleFixture{origin: providerFixtureOrigin, dataDir: originData}, cert, key, roots)
+		defer stop()
+		original.run(t, "init", "-backend=false", "-input=false", "-no-color")
+	}()
+	lock, err := os.ReadFile(filepath.Join(original.work, ".terraform.lock.hcl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(lock, []byte(`provider "`+providerFixtureSource+`"`)) ||
+		!bytes.Contains(lock, []byte(`"zh:`+provider.manifest.Platforms[0].Archive.SHA256+`"`)) {
+		t.Fatal("native source lock did not bind the original address to the fixture ZIP digest")
+	}
+	provider.assertInstalled(t, original.work, target)
+
+	fixture := testBundleRoundTrip(t, engine, engineVersion, target, &provider)
+	stop := startBundleFixtureServer(t, binary, fixture, cert, key, roots)
+	defer stop()
+	mirrorOnly := `provider_installation {
+  network_mirror {
+    url = "https://` + recoveryFixtureOrigin + `/mirror/"
+    include = ["` + providerFixtureSource + `"]
+  }
+}
+`
+	cold := bundleFixtureClient(t, tool, t.TempDir(), cert, mirrorOnly)
+	if err := os.WriteFile(filepath.Join(cold.work, "main.tf"), []byte(bundleRootModuleHCL+providerFixtureHCL), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cold.work, ".terraform.lock.hcl"), lock, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cold.run(t, "init", "-backend=false", "-input=false", "-no-color", "-lockfile=readonly")
+	installedLock, err := os.ReadFile(filepath.Join(cold.work, ".terraform.lock.hcl"))
+	if err != nil || !bytes.Equal(installedLock, lock) {
+		t.Fatalf("the restored mirror changed the original native provider lock: %v", err)
+	}
+	provider.assertInstalled(t, cold.work, target)
+	assertBundleColdModules(t, cold.work, fixture)
+	t.Logf("%s %s installed original-address provider %s %s on %s from the restored mirror with an unchanged native lock",
+		engine, engineVersion, providerFixtureSource, providerFixtureVersion, target)
+}
+
+type bundleProviderFixture struct {
+	manifest    catalog.Manifest
+	inputs      map[string]ingest.Input
+	executable  []byte
+	fingerprint string
+}
+
+func newBundleProvider(t *testing.T, target string) bundleProviderFixture {
+	t.Helper()
+	osName, arch, ok := strings.Cut(target, "_")
+	if !ok {
+		t.Fatalf("invalid stock client target: %q", target)
+	}
+	dir := t.TempDir()
+	files := map[string]ingest.Input{}
+	write := func(name string, body []byte) catalog.Artifact {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		size := int64(len(body))
+		files[name] = ingest.Input{Path: path, Size: size}
+		return catalog.Artifact{Filename: name, SHA256: catalog.Digest(body), Size: size}
+	}
+	var body bytes.Buffer
+	archive := zip.NewWriter(&body)
+	header := &zip.FileHeader{Name: providerFixtureExecutable, Method: zip.Deflate}
+	header.SetMode(0o755)
+	file, err := archive.CreateHeader(header)
+	if err != nil {
+		t.Fatal(err)
+	}
+	executable := []byte("#!/bin/sh\n# Signed test artifact. The install gate does not run plugins.\nexit 79\n")
+	if _, err := file.Write(executable); err != nil {
+		t.Fatal(err)
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	namePrefix := "terraform-provider-fixture_" + providerFixtureVersion + "_"
+	object := write(namePrefix+target+".zip", body.Bytes())
+	sums := fmt.Sprintf("%s  %s\n", object.SHA256, object.Filename)
+	config := &packet.Config{RSABits: 2048, DefaultHash: crypto.SHA256}
+	signer, err := openpgp.NewEntity("InfraCairn test provider", "", "provider@infracairn.invalid", config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var signature, public bytes.Buffer
+	if err := openpgp.DetachSign(&signature, signer, strings.NewReader(sums), config); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := armor.Encode(&public, openpgp.PublicKeyType, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(signer.Serialize(encoded), encoded.Close()); err != nil {
+		t.Fatal(err)
+	}
+	sumsFile := write(namePrefix+"SHA256SUMS", []byte(sums))
+	signatureFile := write(namePrefix+"SHA256SUMS.sig", signature.Bytes())
+	return bundleProviderFixture{manifest: catalog.Manifest{
+		Address: catalog.Address{Kind: catalog.Provider, Namespace: "infra", Name: "fixture"},
+		Version: providerFixtureVersion, Protocols: []string{"5.0"},
+		Platforms: []catalog.Platform{{OS: osName, Arch: arch, Archive: object}},
+		Checksums: &sumsFile, Signature: &signatureFile, Key: &catalog.SigningKey{Armor: public.String()},
+	}, inputs: files, executable: executable, fingerprint: strings.ToUpper(hex.EncodeToString(signer.PrimaryKey.Fingerprint))}
+}
+
+func (p bundleProviderFixture) publish(t *testing.T, db *catalog.DB, root string, kind catalog.Kind) catalog.Release {
+	t.Helper()
+	manifest := p.manifest
+	manifest.Kind = kind
+	if kind == catalog.Mirror {
+		manifest.Origin = providerFixtureOrigin
+	}
+	store, err := openBundleStorage(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, err = ingest.PrepareTrusted(t.Context(), manifest, p.inputs, store, []string{p.fingerprint})
+	if err != nil {
+		t.Fatal(err)
+	}
+	staged, _, err := db.Stage(t.Context(), manifest, "publisher")
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, err := db.Promote(t.Context(), staged.ID, "approver", "fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return release
+}
+
+func (p bundleProviderFixture) assertInstalled(t *testing.T, work, target string) {
+	t.Helper()
+	installed := filepath.Join(work, ".terraform", "providers", providerFixtureSource, providerFixtureVersion, target, providerFixtureExecutable)
+	body, err := os.ReadFile(installed)
+	if err != nil || !bytes.Equal(body, p.executable) {
+		t.Fatalf("installed executable bytes differ for %s at the original address: %v", target, err)
 	}
 }
 
@@ -270,7 +501,7 @@ func bundleTLSFixture(t *testing.T, work string) (string, string, *x509.CertPool
 		t.Fatal(err)
 	}
 	spec := &x509.Certificate{
-		SerialNumber: big.NewInt(1), DNSNames: []string{recoveryFixtureOrigin},
+		SerialNumber: big.NewInt(1), DNSNames: []string{recoveryFixtureOrigin, providerFixtureOrigin},
 		NotBefore: time.Now().Add(-time.Minute), NotAfter: time.Now().Add(time.Hour),
 		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
@@ -308,7 +539,7 @@ func startBundleFixtureServer(t *testing.T, binary string, fixture bundleFixture
 	if err := os.WriteFile(ticketPath, []byte(base64.RawURLEncoding.EncodeToString(ticketKey)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	command := exec.CommandContext(t.Context(), binary, "serve", "--listen", "127.0.0.1:443", "--public-url", "https://"+recoveryFixtureOrigin)
+	command := exec.CommandContext(t.Context(), binary, "serve", "--listen", "127.0.0.1:443", "--public-url", "https://"+fixture.origin)
 	command.Env = []string{"HOME=" + t.TempDir(), "PATH=" + os.Getenv("PATH"),
 		"INFRACAIRN_DATABASE=sqlite", "INFRACAIRN_STORAGE=filesystem", "INFRACAIRN_DATA_DIR=" + fixture.dataDir,
 		"INFRACAIRN_TLS_CERT_FILE=" + cert, "INFRACAIRN_TLS_KEY_FILE=" + key,
@@ -325,7 +556,7 @@ func startBundleFixtureServer(t *testing.T, binary string, fixture bundleFixture
 	httpClient := &http.Client{Timeout: time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots}}}
 	defer httpClient.CloseIdleConnections()
 	for until := time.Now().Add(10 * time.Second); time.Now().Before(until); time.Sleep(100 * time.Millisecond) {
-		response, err := httpClient.Get("https://" + recoveryFixtureOrigin + "/readyz")
+		response, err := httpClient.Get("https://" + fixture.origin + "/readyz")
 		if err == nil {
 			response.Body.Close()
 			if response.StatusCode == http.StatusOK {

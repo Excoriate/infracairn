@@ -10,6 +10,9 @@
 
 A networking module can keep the same input names while changing a default or removing a historical resource move. InfraCairn extracts contracts from immutable archives and puts source-linked changes beside the exact version you can install. A consuming team can use its existing CI to supply compatibility evidence for the candidate and approval can enforce that evidence.
 
+The same release review can compare [recorded provider interfaces](docs/provider-schema.md)
+at one exact platform, engine version, and provider archive.
+
 [![InfraCairn showing changes between two network-module contracts](docs/media/compare.png)](docs/media/tour.webm)
 
 [Watch the 39-second walkthrough](docs/media/tour.webm) · [Mobile contract view](docs/media/mobile-contract.png)
@@ -24,7 +27,7 @@ Run the demo from a clone with GNU Make, Go, Node.js 26.15, npm, and Python 3 in
 make demo DEMO_PORT=8085
 ```
 
-Open [the local registry](http://127.0.0.1:8085). The demo publishes six fixture releases into a temporary catalog, then serves them on loopback. Select **Network foundation**, switch to **Compare**, and inspect the newly required `subnet.routing_domain` field. Stop the demo with Ctrl-C to remove its temporary data.
+Open [the local registry](http://127.0.0.1:8085). The demo publishes six fixture releases into a temporary catalog, then serves them on loopback. Open `atlas/network/aws` and switch to **Compare** to inspect the newly required `subnet.routing_domain` field. Stop the demo with Ctrl-C to remove its temporary data.
 
 The same catalog is available to the CLI.
 
@@ -43,6 +46,13 @@ The command returns one JSON value with the packages the current identity can se
 | Local evaluation | [Disposable demo](#run-it-locally) |
 | Single-node self-hosting | [Compose and persistent filesystem storage](deploy/README.md#local-compose) |
 | Shared deployment | [Kubernetes with PostgreSQL and S3 or Azure Blob](deploy/README.md#kubernetes) |
+
+Use [GitHub App publishing](docs/github-app.md) to stage immutable releases
+from tags, [mirror intents](docs/mirror-sync.md) to prewarm exact upstream
+provider packages, or [signed recovery bundles](internal/bundle/README.md)
+to carry an install set into a disconnected network. The
+[storage migration guide](docs/storage-migration.md) covers verifying each
+digest and fencing publication during cutover.
 
 InfraCairn is in development. The [release policy](RELEASE.md) defines the stable qualification gates. The [formal verification guide](verification/README.md) records bounded laws and the corresponding runtime checks. [Product requirements](.ai/PRD.md) and [research](.ai/research/00-start-here.md) cover the full product scope.
 

@@ -22,8 +22,10 @@ import (
 )
 
 const (
-	maxRepositoryZIP = 128 << 20
-	maxSelectedBytes = 112 << 20
+	maxRepositoryZIP   = 128 << 20
+	maxSelectedBytes   = 112 << 20
+	maxSourceEntries   = 32768
+	maxSourceDirectory = 16 << 20
 )
 
 var (
@@ -153,7 +155,8 @@ func checkModuleSources(name string, data []byte) error {
 			return errArchiveInvalid
 		}
 		url := value.AsString()
-		if path.IsAbs(url) || filepath.IsAbs(url) || strings.HasPrefix(url, ".\\") || strings.HasPrefix(url, "..\\") {
+		drivePath := len(url) > 2 && url[1] == ':' && (url[2] == '/' || url[2] == '\\')
+		if path.IsAbs(url) || filepath.IsAbs(url) || drivePath || strings.HasPrefix(url, ".\\") || strings.HasPrefix(url, "..\\") {
 			return errModuleEscape
 		}
 		if strings.HasPrefix(url, "./") || strings.HasPrefix(url, "../") {
@@ -214,7 +217,7 @@ func packModule(ctx context.Context, dir, repoArchive, modulePath string) (catal
 	if err != nil {
 		return catalog.Artifact{}, ingest.Input{}, err
 	}
-	archive, err := ingest.OpenCheckedZIP(source, info.Size())
+	archive, err := ingest.OpenCheckedZIP(source, info.Size(), maxSourceEntries, maxSourceDirectory)
 	if err != nil {
 		return catalog.Artifact{}, ingest.Input{}, errArchiveInvalid
 	}

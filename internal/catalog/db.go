@@ -87,12 +87,17 @@ func Open(ctx context.Context, driver, location string) (*DB, error) {
 				return err
 			}
 		}
-		for _, statement := range append(schema, recoverySchema...) {
-			if _, err := tx.ExecContext(ctx, statement); err != nil {
-				return err
+		for _, group := range [][]string{schema, recoverySchema, migrationSchema, providerSchemaDDL, searchSchema} {
+			for _, statement := range group {
+				if _, err := tx.ExecContext(ctx, statement); err != nil {
+					return err
+				}
 			}
 		}
-		return nil
+		if err := initializeProviderSymbols(ctx, tx, driver == "sqlite"); err != nil {
+			return err
+		}
+		return initializeSearch(ctx, tx, driver == "sqlite")
 	}); err != nil {
 		conn.Close()
 		return nil, fmt.Errorf("initialize catalog schema: %w", err)
@@ -131,6 +136,14 @@ func ValidateActor(actor string) error {
 }
 
 func (d *DB) ConfigureNamespace(ctx context.Context, n Namespace, actor string) error {
+	return d.configureNamespace(ctx, n, actor, true)
+}
+
+func (d *DB) ConfigureExistingNamespacePolicy(ctx context.Context, n Namespace, actor string) error {
+	return d.configureNamespace(ctx, n, actor, false)
+}
+
+func (d *DB) configureNamespace(ctx context.Context, n Namespace, actor string, manageVisibility bool) error {
 	if err := n.Validate(); err != nil {
 		return err
 	}
@@ -144,6 +157,15 @@ func (d *DB) ConfigureNamespace(ctx context.Context, n Namespace, actor string) 
 	return d.withTransaction(ctx, func(tx *sql.Tx) error {
 		if err := guardCatalogWrite(ctx, tx); err != nil {
 			return err
+		}
+		if !manageVisibility {
+			previous, err := readNamespace(ctx, tx, n.Name)
+			if err != nil {
+				return err
+			}
+			if previous.Public != n.Public {
+				return ErrState
+			}
 		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO namespaces(name, public, profiles) VALUES($1,$2,$3)
 			ON CONFLICT(name) DO UPDATE SET public=excluded.public, profiles=excluded.profiles`, n.Name, n.Public, string(profiles))
@@ -272,15 +294,41 @@ func (d *DB) Versions(ctx context.Context, p Address, candidateID string) ([]Rel
 	return scanReleases(rows)
 }
 
-// Browse limits the query before materializing any release. The caller supplies
-// namespaces it has authorized. A nil list grants only anonymous public reads.
-func (d *DB) Browse(ctx context.Context, namespaces []string, all bool, search string, limit int) ([]Release, error) {
+// Browse returns one matching release per authorized address before applying
+// the result limit. A nil namespace list grants anonymous public reads.
+func (d *DB) Browse(ctx context.Context, namespaces []string, all bool, search string, limit int) ([]PackageMatch, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
 	var b strings.Builder
-	b.WriteString("SELECT " + releaseColumns + releaseJoin + " WHERE r.state='active'")
-	args := []any{strings.ToLower(search), limit}
+	collation := "BINARY"
+	term := searchText(search)
+	projection := "release_search r"
+	phrase := ""
+	if d.positionFunction == "strpos" {
+		collation = `"C"`
+	} else if phrase = sqliteSearchPhrase(term); phrase != "" {
+		projection += " INDEXED BY release_search_match"
+	}
+	// The space sorts before any character in version_order so a short
+	// prerelease identifier stays below a longer one with the same prefix.
+	// Aggregate version keys first so broad terms only materialize one card
+	// per coordinate. The fixed digest suffix picks a deterministic tie.
+	fmt.Fprintf(&b, `WITH matches AS (
+		SELECT r.coordinate,MAX((r.version_order || ' ' || r.id) COLLATE %s) AS winner
+		FROM %s JOIN namespaces n ON n.name=r.namespace`+recoveryReleaseJoin+`
+		WHERE EXISTS (SELECT 1 FROM releases active WHERE active.id=r.id AND active.state='active')`,
+		collation, projection)
+	args := []any{term, limit}
+	if phrase != "" {
+		args = append(args, phrase)
+		b.WriteString(` AND r.id IN (
+			SELECT m.id FROM release_search_terms
+			JOIN release_search_term_id m ON m.index_id=release_search_terms.rowid
+			WHERE release_search_terms MATCH $3)`)
+	} else {
+		fmt.Fprintf(&b, " AND ($1='' OR %s(r.document,$1)>0)", d.positionFunction)
+	}
 	if !all {
 		b.WriteString(" AND (n.public=TRUE")
 		for _, namespace := range namespaces {
@@ -289,12 +337,28 @@ func (d *DB) Browse(ctx context.Context, namespaces []string, all bool, search s
 		}
 		b.WriteString(")")
 	}
-	fmt.Fprintf(&b, " AND (%[1]s(lower(r.coordinate),$1)>0 OR %[1]s(lower(r.manifest),$1)>0 OR $1='') ORDER BY r.published_at DESC,r.id LIMIT $2", d.positionFunction)
+	fmt.Fprintf(&b, ` GROUP BY r.coordinate
+	) SELECT r.id,r.kind,r.origin,r.namespace,r.name,r.system,r.version,r.title,r.summary,n.public
+		FROM matches m JOIN release_search r ON r.id=substr(m.winner,length(m.winner)-63)
+		JOIN namespaces n ON n.name=r.namespace
+		ORDER BY CASE WHEN r.address_search=$1 THEN 0 WHEN r.name_search=$1 THEN 1
+			WHEN %s(r.name_search,$1)=1 THEN 2 ELSE 3 END,
+			r.published_at DESC,r.coordinate,r.id LIMIT $2`, d.positionFunction)
 	rows, err := d.sql.QueryContext(ctx, b.String(), args...)
 	if err != nil {
 		return nil, err
 	}
-	return scanReleases(rows)
+	defer rows.Close()
+	matches := []PackageMatch{}
+	for rows.Next() {
+		var m PackageMatch
+		if err := rows.Scan(&m.ID, &m.Address.Kind, &m.Address.Origin, &m.Address.Namespace, &m.Address.Name,
+			&m.Address.System, &m.Version, &m.Title, &m.Summary, &m.Public); err != nil {
+			return nil, err
+		}
+		matches = append(matches, m)
+	}
+	return matches, rows.Err()
 }
 
 func scanReleases(rows *sql.Rows) ([]Release, error) {

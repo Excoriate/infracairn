@@ -50,6 +50,12 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | 
 {{- if not (and $v.secret.databaseURLKey $v.secret.credentialsKey $v.secret.ticketKey) -}}
 {{- fail "secret.databaseURLKey, secret.credentialsKey, and secret.ticketKey are required" -}}
 {{- end -}}
+{{- if and (or $v.githubAppID $v.secret.githubPrivateKey $v.secret.githubWebhookKey $v.secret.githubBindingsKey) (not (and $v.githubAppID $v.secret.githubPrivateKey $v.secret.githubWebhookKey $v.secret.githubBindingsKey)) -}}
+{{- fail "GitHub App ingestion requires githubAppID and all three GitHub secret key references" -}}
+{{- end -}}
+{{- if and $v.secret.recoveryTrustKey (or $v.githubAppID $v.secret.mirrorIntentsKey) -}}
+{{- fail "the disconnected recovery profile disables GitHub App ingestion and upstream mirror sync" -}}
+{{- end -}}
 {{- if le (int $v.replicaCount) 0 -}}
 {{- fail "replicaCount must be positive" -}}
 {{- end -}}

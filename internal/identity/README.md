@@ -42,6 +42,10 @@ This fixture-shaped example binds a GitHub Actions workflow on one branch to one
 - Workloads can read, publish, and submit evidence. Approval and administration remain human or explicitly operated local credentials. A preview or evidence binding needs the exact intended release IDs and policy profile names. Overlapping bindings are rejected during configuration.
 - Local credential expiry is bounded by the source token, defaults to five minutes, and may be configured up to fifteen minutes. Source token replay is bounded by its expiry and the local identity lease. Changes to a binding's claims, scope, issuer, audience, or lifetime invalidate prior local tickets when the running service loads the updated configuration.
 
+CI can exchange its issuer token with `infracairn auth workload --subject-token-file FILE --out NEW_FILE`.
+The command saves the resulting access token to a new private file. Use it with
+`infracairn --token-file NEW_FILE whoami` to confirm the effective identity and scope.
+
 ## Browser policy
 
 Configure a browser client at the chosen issuer with the registry's exact HTTPS callback, an explicit session lifetime where needed, and exact `sub` bindings. The browser client ID and workload audience must differ for a shared issuer. Browser login uses authorization code, S256 PKCE, state and nonce. The backend exchanges the code using the configured client authentication method. Supply the client secret through protected service configuration for `client_secret_basic` or `client_secret_post`. The `none` mode is for an explicitly registered public client with S256 support. [OIDC authentication and validation](https://openid.net/specs/openid-connect-core-1_0.html#CodeFlowAuth) · [PKCE](https://www.rfc-editor.org/rfc/rfc7636)

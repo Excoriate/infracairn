@@ -65,6 +65,21 @@ An audit record does not retrieve previously delivered copies. Namespace
 configuration and health diagnostics are operator actions. Do not use them to
 broaden an agent's permissions.
 
+## Use workload identity in CI
+
+Obtain the issuer's token through the CI platform for the registry audience
+and save it to a new private file. The registry must have the workload binding
+preconfigured. Exchange the token and then inspect the granted identity.
+
+```sh
+infracairn auth workload --subject-token-file "$ISSUER_TOKEN_FILE" --out "$REGISTRY_TOKEN_FILE"
+infracairn --token-file "$REGISTRY_TOKEN_FILE" whoami
+```
+
+The exchange prints expiry and type. Pass the file to subsequent commands and
+clear the temporary files through the CI job's cleanup. Keep tokens out of
+logs, tool output, environment transcripts, and issue attachments.
+
 ## Submit only observed consumer evidence
 
 ```sh
@@ -92,6 +107,19 @@ match the claimed digest. Submit summaries only. No raw plan or state, test logs
 with environment values, credentials, or guessed outputs belong in the payload.
 A `recorded` acknowledgement establishes receipt, not compatibility, deployment,
 or an approval decision.
+
+## Inspect provider interfaces and asynchronous publication
+
+Run `infracairn provider schema --id "$RELEASE_ID"` to enumerate recorded
+provider schema contexts. Compare exact releases with the same platform,
+engine, and engine version. Check the stored provider source and the selected
+archive SHA-256 before reporting any differences.
+
+Use `infracairn mirror status "$INTENT_ID"` to distinguish a suppressed intent,
+an intent without a staged release, and an existing release. If a sync
+response is ambiguous, read that status before considering another sync.
+Use `infracairn vcs jobs "$JOB_ID"` for GitHub tag receipts where authorized,
+then verify the referenced release and manifest digest separately.
 
 ## Classify failure before choosing another action
 

@@ -67,6 +67,37 @@ class ProfileTests(unittest.TestCase):
         self.assertNotEqual(rendered.returncode, 0)
         self.assertIn(diagnostic, rendered.stderr)
 
+    def test_optional_modules_use_matching_projected_secret_paths(self):
+        values = copy.deepcopy(CHECK_VALUES)
+        values["githubAppID"] = "1900"
+        values["secret"].update({
+            "federationKey": "oidc-policy",
+            "mirrorIntentsKey": "mirror-policy",
+            "githubPrivateKey": "app-key",
+            "githubWebhookKey": "app-hook",
+            "githubBindingsKey": "app-bindings",
+        })
+        rendered = self.assert_valid(values)
+        for env, path, key in (
+            ("INFRACAIRN_IDENTITY_FILE", "identity.json", "oidc-policy"),
+            ("INFRACAIRN_MIRROR_INTENTS_FILE", "mirror-intents.json", "mirror-policy"),
+            ("INFRACAIRN_GITHUB_PRIVATE_KEY_FILE", "github.pem", "app-key"),
+            ("INFRACAIRN_GITHUB_WEBHOOK_SECRET_FILE", "github-webhook", "app-hook"),
+            ("INFRACAIRN_GITHUB_BINDINGS_FILE", "github-bindings.json", "app-bindings"),
+        ):
+            self.assertIn(f'name: {env}\n              value: "/run/secrets/infracairn/{path}"', rendered)
+            self.assertIn(f'key: "{key}"\n                path: {path}', rendered)
+        self.assertIn('name: INFRACAIRN_GITHUB_APP_ID\n              value: "1900"', rendered)
+        values["secret"]["recoveryTrustKey"] = "policy-trust"
+        self.assert_refused(values, "disables GitHub App ingestion and upstream mirror sync")
+        del values["githubAppID"]
+        self.assert_refused(values, "GitHub App ingestion requires githubAppID")
+        for key in ("githubPrivateKey", "githubWebhookKey", "githubBindingsKey", "mirrorIntentsKey"):
+            del values["secret"][key]
+        rendered = self.assert_valid(values)
+        self.assertIn('name: INFRACAIRN_RECOVERY_TRUST_FILE\n              value: "/run/secrets/infracairn/recovery-trust.json"', rendered)
+        self.assertIn('key: "policy-trust"\n                path: recovery-trust.json', rendered)
+
     def test_s3_default_has_private_service_and_distinct_probes(self):
         values = copy.deepcopy(CHECK_VALUES)
         values["identity"] = {"awsRoleArn": "arn:aws:iam::111122223333:role/registry"}

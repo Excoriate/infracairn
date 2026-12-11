@@ -29,6 +29,13 @@ secret:
   ticketKey: ticket-key
   trustedKeysKey: ""
   azureConnectionStringKey: ""
+  federationKey: ""
+  recoveryTrustKey: ""
+  mirrorIntentsKey: ""
+  githubPrivateKey: ""
+  githubWebhookKey: ""
+  githubBindingsKey: ""
+githubAppID: ""
 # Bump this when you rotate a mounted startup-only credential.
 configurationRevision: ""
 

@@ -35,6 +35,16 @@ make build
 
 The registry's Compose healthcheck calls readiness from the container itself. HTTP loopback is useful for developing the UI and management API. Stock Terraform and OpenTofu discovery qualification uses trusted HTTPS. See the [product verification criteria](../.ai/PRD.md#10-quality).
 
+Use the [storage migration guide](../docs/storage-migration.md) to move a
+running catalog's artifacts between backends. It includes a two-filesystem
+rehearsal with `INFRACAIRN_OBJECT_DIR`.
+
+Grant `namespace_admin` with explicit namespace names to delegate policy and
+audit access for existing namespaces. An instance administrator creates
+namespaces and controls public visibility. Publishing, approval and reading
+private packages have their own permissions. Inspect effective settings with
+`infracairn namespace show <namespace>`.
+
 ## Kubernetes
 
 Use the [Helm chart](helm/infracairn/) with an existing PostgreSQL database, an existing private bucket or container, an HTTPS endpoint, and an image digest you have verified. The chart uses two replicas, one ClusterIP service, and an optional TLS Ingress. The server pods use disposable scratch storage. PostgreSQL and the configured object store hold durable data.
@@ -43,6 +53,14 @@ Use the [Helm chart](helm/infracairn/) with an existing PostgreSQL database, an 
 2. Create an existing Secret in the registry namespace. Supply `database-url` with the least-privilege PostgreSQL connection URL, `credentials.json` with the credential grants, and `ticket-key` with the unpadded base64url encoding of at least 32 random bytes. Use the same key and credential definitions for all replicas. Keep the Secret out of Git and pass its reference in Helm values. Where provider publishing is enabled, set `secret.trustedKeysKey` to an existing Secret item containing the map from namespace to allowed OpenPGP signing fingerprints.
 3. Configure the backend and workload identity. Allocate enough ephemeral scratch space per replica for concurrent staging and verified downloads. Adjust `scratchSizeLimit` and the pod's ephemeral storage requests and limits together.
 4. Save the selected non-secret values and render them before applying them to the intended namespace.
+
+Optional startup configuration also references existing Secret entries. Use
+`secret.federationKey` for [OIDC and workload bindings](../internal/identity/README.md),
+`secret.mirrorIntentsKey` for [mirror intents](../docs/mirror-sync.md), and
+`githubAppID` together with `secret.githubPrivateKey`, `secret.githubWebhookKey`,
+and `secret.githubBindingsKey` for [GitHub App publication](../docs/github-app.md).
+An isolated deployment can mount the independent material with `secret.recoveryTrustKey`
+and use local credentials. [Bundle recovery](../internal/bundle/README.md)
 
 ```sh
 helm lint deploy/helm/infracairn --strict --values registry-values.yaml

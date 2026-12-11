@@ -48,23 +48,15 @@ func (s *server) catalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := principal(r)
-	releases, err := s.config.DB.Browse(r.Context(), p.BrowseNamespaces(), p.Can(access.Admin, ""), query, 100)
+	matches, err := s.config.DB.Browse(r.Context(), p.BrowseNamespaces(), p.Can(access.Admin, ""), query, 100)
 	if err != nil {
 		s.failure(w, err)
 		return
 	}
-	sortReleases(releases)
-	packages := []packageSummary{}
-	seen := map[catalog.Address]bool{}
-	for _, release := range releases {
-		m := release.Manifest
-		if seen[m.Address] {
-			continue
-		}
-		seen[m.Address] = true
-		packages = append(packages, packageSummary{m.Address, releaseSummary{release.ID, m.Version, m.Title, m.Summary}, release.NamespaceOpen})
+	packages := make([]packageSummary, 0, len(matches))
+	for _, m := range matches {
+		packages = append(packages, packageSummary{m.Address, releaseSummary{m.ID, m.Version, m.Title, m.Summary}, m.Public})
 	}
-	slices.SortFunc(packages, func(a, b packageSummary) int { return strings.Compare(a.Address.Key(), b.Address.Key()) })
 	writeJSON(w, http.StatusOK, map[string]any{"packages": packages})
 }
 
@@ -166,9 +158,23 @@ func (s *server) compare(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"changes": changes})
 }
 
+func (s *server) getNamespace(w http.ResponseWriter, r *http.Request) {
+	ns := r.PathValue("ns")
+	if !principal(r).Can(access.NamespaceAdmin, ns) {
+		s.failure(w, catalog.ErrNotFound)
+		return
+	}
+	policy, err := s.config.DB.GetNamespace(r.Context(), ns)
+	if err != nil {
+		s.failure(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, policy)
+}
+
 func (s *server) configureNamespace(w http.ResponseWriter, r *http.Request) {
 	p := principal(r)
-	if !p.Can(access.Admin, "") {
+	if !p.Can(access.NamespaceAdmin, r.PathValue("ns")) {
 		s.failure(w, catalog.ErrNotFound)
 		return
 	}
@@ -184,7 +190,17 @@ func (s *server) configureNamespace(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusBadRequest, "invalid_namespace", "Namespace identity and requirements are invalid.")
 		return
 	}
-	if err := s.config.DB.ConfigureNamespace(r.Context(), n, p.Actor); err != nil {
+	var err error
+	if p.Can(access.Admin, "") {
+		err = s.config.DB.ConfigureNamespace(r.Context(), n, p.Actor)
+	} else {
+		err = s.config.DB.ConfigureExistingNamespacePolicy(r.Context(), n, p.Actor)
+		if errors.Is(err, catalog.ErrState) {
+			writeProblem(w, http.StatusForbidden, "visibility_change_denied", "Only an instance administrator can change namespace visibility.")
+			return
+		}
+	}
+	if err != nil {
 		s.failure(w, err)
 		return
 	}
@@ -193,7 +209,8 @@ func (s *server) configureNamespace(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) audit(w http.ResponseWriter, r *http.Request) {
 	ns := r.PathValue("ns")
-	if !principal(r).Can(access.Approver, ns) {
+	p := principal(r)
+	if !p.Can(access.Approver, ns) && !p.Can(access.NamespaceAdmin, ns) {
 		s.failure(w, catalog.ErrNotFound)
 		return
 	}
@@ -207,6 +224,19 @@ func (s *server) audit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"events": result})
+}
+
+func (s *server) systemAudit(w http.ResponseWriter, r *http.Request) {
+	if !principal(r).Can(access.Admin, "") {
+		s.failure(w, catalog.ErrNotFound)
+		return
+	}
+	events, err := s.config.DB.Audit(r.Context(), "", 100)
+	if err != nil {
+		s.failure(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"events": events})
 }
 
 func (s *server) stage(w http.ResponseWriter, r *http.Request) {

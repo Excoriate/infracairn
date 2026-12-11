@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import time
 from urllib.request import ProxyHandler, Request, build_opener
+from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 
@@ -44,6 +45,62 @@ def wait_ready(server: subprocess.Popen[bytes], origin: str) -> None:
     raise RuntimeError("Timed out waiting for the test registry.")
 
 
+def prepare_provider_fixtures(temp: Path, env: dict) -> Path:
+    fixtures = temp / "providers"
+    fixtures.mkdir()
+    generated = subprocess.run(["go", "run", "./web/tests/fixtures/providers", str(fixtures)],
+                               cwd=ROOT, env=env, capture_output=True, timeout=60)
+    if generated.returncode:
+        raise RuntimeError("Could not generate the signed provider browser fixture.")
+    return fixtures
+
+
+def seed_provider_schemas(binary: Path, origin: str, fixtures: Path, token_path: Path, token: str, env: dict) -> dict:
+    def registry_cli(*args: str) -> dict:
+        invoked = subprocess.run([str(binary), "--url", origin, "--allow-http-loopback",
+                                  "--token-file", str(token_path), *args], cwd=fixtures,
+                                 env=env, capture_output=True, timeout=15)
+        if invoked.returncode:
+            raise RuntimeError(f"Registry could not {args[0]} the signed provider fixture (CLI exit {invoked.returncode}).")
+        return json.loads(invoked.stdout)
+
+    source = f"{urlsplit(origin).netloc}/browser/edge"
+    releases = {}
+    for version in ("1.0.0", "1.1.0"):
+        manifest_path = fixtures / version / "manifest.json"
+        archive_sha = json.loads(manifest_path.read_bytes())["platforms"][0]["archive"]["sha256"]
+        release_id = registry_cli("publish", "--manifest", str(manifest_path))["id"]
+        attributes = {"name": {"type": "string", "required": True}}
+        if version == "1.1.0":
+            attributes["routing_domain"] = {"type": "string", "required": True}
+        endpoint_block = {
+            "nesting_mode": "list", "min_items": 1,
+            "block": {"attributes": {"cidr": {"type": "string", "optional": True}}},
+        }
+        gateway = {"version": 1, "block": {"attributes": attributes, "block_types": {"endpoint": endpoint_block}}}
+        schema = {"format_version": "1.0", "provider_schemas": {source: {
+            "provider": {"version": 0, "block": {}},
+            "resource_schemas": {"edge_gateway": gateway},
+            "data_source_schemas": {},
+        }}}
+        contexts = [("terraform", "1.11.4")]
+        if version == "1.1.0":
+            contexts.append(("opentofu", "1.10.3"))
+        for engine, engine_version in contexts:
+            endpoint = f"{origin}/api/v1/releases/{release_id}/provider-schema"
+            submitted = Request(endpoint, method="POST",
+                                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                                data=json.dumps({"source": source, "os": "linux", "arch": "amd64", "archive_sha256": archive_sha,
+                                                 "engine": engine, "engine_version": engine_version, "schema": schema}).encode())
+            with LOCAL_HTTP.open(submitted, timeout=5) as response:
+                receipt = json.load(response)
+                if response.status != 201 or receipt.get("recorded") is not True or receipt.get("release_id") != release_id:
+                    raise RuntimeError("The registry did not record the provider schema fixture.")
+        registry_cli("promote", "--reason", "Publish the signed browser schema fixture.", release_id)
+        releases[version] = {"id": release_id, "archiveSHA256": archive_sha}
+    return releases
+
+
 def run() -> None:
     binary = ROOT / "build" / "infracairn"
     assets = ROOT / "web" / "dist"
@@ -55,19 +112,45 @@ def run() -> None:
         temp = Path(directory)
         token = secrets.token_urlsafe(32)
         token_path = temp / "token"
+        provider_token = secrets.token_urlsafe(32)
+        provider_token_path = temp / "provider-token"
         credentials = temp / "credentials.json"
+        mirror_intents = temp / "mirror-intents.json"
         archive = temp / "gateway.zip"
         private_file(token_path, token)
-        private_file(credentials, json.dumps([{
-            "id": "browser-operator", "actor": "browser-operator", "roles": ["admin"],
-            "token_sha256": hashlib.sha256(token.encode()).hexdigest(),
+        private_file(provider_token_path, provider_token)
+        private_file(credentials, json.dumps([
+            {"id": "browser-operator", "actor": "browser-operator", "roles": ["admin"],
+             "token_sha256": hashlib.sha256(token.encode()).hexdigest()},
+            {"id": "browser-publisher", "actor": "browser-publisher", "roles": ["publisher"], "namespaces": ["browser"],
+             "token_sha256": hashlib.sha256(provider_token.encode()).hexdigest()},
+        ]))
+        provider_origin = "registry.browser.example"
+        private_file(mirror_intents, json.dumps([{
+            "id": "random-policy-hold",
+            "origin": provider_origin,
+            "namespace": "browser",
+            "name": "random",
+            "version": "3.7.2",
+            "platforms": [{"os": "linux", "arch": "amd64"}],
+            "registry_endpoints": [{"origin": f"https://{provider_origin}", "path_prefix": "/providers/"}],
+            "artifact_endpoints": [{"origin": f"https://{provider_origin}", "path_prefix": "/artifacts/"}],
+            "signer_fingerprints": ["0" * 40],
+            "suppressed": True,
         }]))
         with ZipFile(archive, "w") as fixture:
             fixture.writestr("main.tf", 'variable "network_name" { type = string }\n')
             fixture.writestr("README.md", "An isolated browser publication fixture.\n")
+            fixture.writestr("CHANGELOG.md", "# Gateway 1.0.0\n\nThe first private gateway release. [Basic usage](examples/basic/README.md)\n")
+            fixture.writestr("examples/basic/README.md", "# Basic gateway\n\nThe example sets the gateway name.\n")
+            fixture.writestr("examples/basic/main.tf", 'module "gateway" {\n  source = "../.."\n  network_name = "basic"\n}\n')
+            fixture.writestr("modules/routing/main.tf", 'output "scope" { value = "private" }\n')
         env = {key: value for key, value in os.environ.items() if not key.startswith("INFRACAIRN_")}
         env["INFRACAIRN_CREDENTIALS_FILE"] = str(credentials)
+        env["INFRACAIRN_MIRROR_INTENTS_FILE"] = str(mirror_intents)
         env["NO_PROXY"] = env["no_proxy"] = "127.0.0.1"
+        provider_fixtures = prepare_provider_fixtures(temp, env)
+        env["INFRACAIRN_TRUSTED_KEYS_FILE"] = str(provider_fixtures / "trusted-keys.json")
         with (temp / "registry.log").open("wb") as logs:
             server = subprocess.Popen([
                 str(binary), "serve", "--listen", f"127.0.0.1:{port}", "--public-url", origin,
@@ -83,7 +166,9 @@ def run() -> None:
                         raise RuntimeError("Could not configure the private test namespace.")
                 env["INFRACAIRN_LIVE_URL"] = origin
                 env["INFRACAIRN_LIVE_TOKEN_FILE"] = str(token_path)
+                env["INFRACAIRN_LIVE_PROVIDER_TOKEN_FILE"] = str(provider_token_path)
                 env["INFRACAIRN_LIVE_ARCHIVE"] = str(archive)
+                env["INFRACAIRN_LIVE_PROVIDER_SCHEMA_RELEASES"] = json.dumps(seed_provider_schemas(binary, origin, provider_fixtures, token_path, token, env))
                 subprocess.run(["npm", "test"], cwd=ROOT / "web", env=env, check=True, timeout=90)
             finally:
                 server.terminate()

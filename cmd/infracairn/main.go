@@ -18,6 +18,16 @@ func main() {
 		stop()
 		os.Exit(code)
 	}
+	if len(os.Args) > 1 && os.Args[1] == "storage" {
+		code := runStorage(ctx, os.Args[2:], os.Stdout, os.Stderr)
+		stop()
+		os.Exit(code)
+	}
+	if len(os.Args) > 1 && os.Args[1] == "audit-copy" {
+		code := runAuditCopy(ctx, os.Args[2:], os.Stdout, os.Stderr)
+		stop()
+		os.Exit(code)
+	}
 	if len(os.Args) > 1 && os.Args[1] == "serve" {
 		if err := serve(ctx, os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
