@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InfraCairn skill design</title>
+<style>
+  :root { color-scheme: light; font-family: system-ui, sans-serif; color: #242b26; background: #f6f7f1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; line-height: 1.55; }
+  header, main { max-width: 62rem; margin-inline: auto; padding: 2rem clamp(1.25rem, 5vw, 4rem); }
+  header { padding-block-start: 4rem; border-bottom: 1px solid #b1bdb0; }
+  h1, h2 { font-family: Georgia, serif; line-height: 1.18; letter-spacing: -.025em; color: #174937; }
+  h1 { font-size: clamp(2.5rem, 7vw, 4.5rem); margin: 0 0 .45rem; }
+  h2 { margin: 0 0 .75rem; font-size: 1.65rem; }
+  p { max-width: 65ch; }
+  .lead { font-size: 1.12rem; margin: 0; }
+  header small { display: block; margin-top: 1rem; }
+  section { margin-bottom: 2.5rem; }
+  a { color: #124e3c; text-underline-offset: .15em; }
+  a:focus-visible { outline: 2px solid #a34a24; outline-offset: 3px; }
+  .chain { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .6rem; padding: 0; list-style: none; }
+  .chain li { background: #e3ebe1; border-top: 2px solid #376f52; padding: .7rem .75rem; font-weight: 650; }
+  dl { margin: 0; }
+  dt { border-top: 1px solid #b1bdb0; padding-top: .6rem; font-weight: 650; }
+  dd { margin: .25rem 0 .8rem; }
+  code { font-size: .95em; }
+</style>
+<body>
+  <header data-sd-section="masthead">
+    <h1>InfraCairn skill design</h1>
+    <p class="lead">How an agent moves from a release reference to an evidence-backed decision.</p>
+    <small>Design source · <a href="skill-design.md">Skill design</a> · <a href="skill-vision.md">Consumer brief</a></small>
+  </header>
+  <main>
+    <section data-sd-section="thesis">
+      <h2>One exact release</h2>
+      <ol class="chain">
+        <li>Approved origin</li>
+        <li>Release coordinate</li>
+        <li>Artifact digest</li>
+        <li>Scoped evidence</li>
+        <li>Decision</li>
+      </ol>
+      <p>Each observation answers a different question. A recorded artifact can be real and active while compatibility with an existing stack remains unknown.</p>
+    </section>
+    <section data-sd-section="invariant">
+      <h2>What bounds an action</h2>
+      <dl>
+        <dt>Candidate state</dt>
+        <dd>Staging and approval require distinct authorization. Match the exact current release before a lifecycle write.</dd>
+        <dt>Ambiguous mutation</dt>
+        <dd>Read the expected coordinate and digest at the original origin using the same authorized visibility. An inaccessible result preserves uncertainty.</dd>
+        <dt>Consumer evidence</dt>
+        <dd>Match the artifact, caller, engine, dependency selection and test kind before carrying a result into an upgrade decision.</dd>
+        <dt>Private visibility</dt>
+        <dd>An unavailable resource describes the current identity’s view. A preview credential remains scoped to its exact candidate.</dd>
+      </dl>
+    </section>
+    <section data-sd-section="resources">
+      <h2>What ships</h2>
+      <p><a href="SKILL.md">Portable skill</a>, <a href="references/cli-operations.md">version-matched CLI reference</a>, <a href="examples/network-upgrade/README.md">worked upgrade example</a> and <a href="evals/evals.json">held-out judgments</a>. The CLI owns transport and manifest validation.</p>
+    </section>
+    <section data-sd-section="ledger">
+      <h2>What the probes establish</h2>
+      <p>The real registry fixture exercises private visibility, preview authority, compatible and breaking module changes, and recovery after a committed upload loses its response. A native Codex probe verifies repository-local discovery. <a href="verification/behavioral-receipts.md">Verification receipts.</a></p>
+    </section>
+    <section data-sd-section="signoff">
+      <h2>Review status</h2>
+      <p>Repository publication is in scope. Independent grading of host reasoning and an unaided baseline comparison remain open.</p>
+    </section>
+  </main>
+</body>
+</html>

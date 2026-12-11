@@ -1,0 +1,90 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "image": {
+      "type": "object",
+      "properties": {
+        "repository": { "type": "string" },
+        "digest": { "type": "string" },
+        "tag": { "type": "string" },
+        "allowMutableTag": { "type": "boolean" },
+        "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1 } } }
+    },
+    "replicaCount": { "type": "integer", "minimum": 1 },
+    "publicURL": { "type": "string" },
+    "scratchSizeLimit": { "type": "string", "minLength": 1 },
+    "configurationRevision": { "type": "string" },
+    "secret": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "databaseURLKey": { "type": "string" },
+        "credentialsKey": { "type": "string" },
+        "ticketKey": { "type": "string" },
+        "trustedKeysKey": { "type": "string" },
+        "azureConnectionStringKey": { "type": "string" }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "properties": {
+        "backend": { "enum": ["", "s3", "azure"] },
+        "s3": {
+          "type": "object",
+          "properties": {
+            "bucket": { "type": "string" },
+            "region": { "type": "string" },
+            "endpoint": { "type": "string" },
+            "usePathStyle": { "type": "boolean" }
+          }
+        },
+        "azure": {
+          "type": "object",
+          "properties": {
+            "container": { "type": "string" },
+            "endpoint": { "type": "string" }
+          }
+        }
+      }
+    },
+    "serviceAccount": {
+      "type": "object",
+      "properties": {
+        "create": { "type": "boolean" },
+        "name": { "type": "string" },
+        "annotations": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "properties": {
+        "awsRoleArn": { "type": "string" },
+        "azureClientID": { "type": "string" },
+        "azureTenantID": { "type": "string" }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "className": { "type": "string" },
+        "host": { "type": "string" },
+        "tlsSecretName": { "type": "string" },
+        "annotations": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "ingressFrom": { "type": "array", "items": { "type": "object" } }
+      }
+    }
+  }
+}

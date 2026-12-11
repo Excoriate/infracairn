@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "infracairn.fullname" . }}
+  labels:
+    {{- include "infracairn.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "infracairn.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

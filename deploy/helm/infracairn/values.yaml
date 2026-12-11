@@ -1,0 +1,69 @@
+# Use a verified OCI digest for a real deployment. Mutable tags require an
+# explicit opt-in intended only for local qualification.
+image:
+  repository: ""
+  digest: ""
+  tag: ""
+  allowMutableTag: false
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+replicaCount: 2
+publicURL: ""
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+    ephemeral-storage: 2Gi
+  limits:
+    memory: 1Gi
+    ephemeral-storage: 24Gi
+scratchSizeLimit: 20Gi
+
+# The chart does not create database credentials, admin grants, or signing keys.
+# All three are read from this existing Secret in the release namespace.
+secret:
+  name: ""
+  databaseURLKey: database-url
+  credentialsKey: credentials.json
+  ticketKey: ticket-key
+  trustedKeysKey: ""
+  azureConnectionStringKey: ""
+# Bump this when you rotate a mounted startup-only credential.
+configurationRevision: ""
+
+storage:
+  backend: ""
+  s3:
+    bucket: ""
+    region: ""
+    endpoint: ""
+    usePathStyle: false
+  azure:
+    endpoint: ""
+    container: ""
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Choose the identity attached to this pod's backend. Existing annotations or
+# an externally managed ServiceAccount can also be supplied by the operator.
+identity:
+  awsRoleArn: ""
+  azureClientID: ""
+  azureTenantID: ""
+
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  tlsSecretName: ""
+  annotations: {}
+
+# Enable with an explicit allowlist when the cluster's CNI enforces policy.
+# Leave egress policy to the operator's DNS, identity and backend topology.
+networkPolicy:
+  enabled: false
+  ingressFrom: []

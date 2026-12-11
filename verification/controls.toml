@@ -1,0 +1,262 @@
+[[control]]
+id = "same-coordinate-rewrite"
+obligation = "release-ledger"
+expect_outcome = "violated"
+why = "A competing verified digest can overwrite the first committed value."
+property = "ImmutableCoordinate"
+expect_signature = "Invariant ImmutableCoordinate is violated"
+edit = [{file = "verification/models/ReleaseLedger.tla", find = "Promote(d) ==\n    /\\ published = None", replace = "Promote(d) ==\n    /\\ TRUE"}]
+
+[[control]]
+id = "wrong-provider-lock"
+obligation = "release-ledger"
+expect_outcome = "violated"
+why = "An otherwise valid report from a different dependency resolution can activate the candidate."
+property = "PromotionHasExactEvidence"
+expect_signature = "Invariant PromotionHasExactEvidence is violated"
+edit = [{file = "verification/models/ReleaseLedger.tla", find = "/\\ r.lock = \"expected\"", replace = "/\\ TRUE"}]
+
+[[control]]
+id = "discard-committed-artifact"
+obligation = "release-ledger"
+expect_outcome = "violated"
+why = "A staged blob collector removes an object still referenced by a committed coordinate."
+property = "PromotionHasDurableArtifact"
+expect_signature = "Invariant PromotionHasDurableArtifact is violated"
+edit = [{file = "verification/models/ReleaseLedger.tla", find = "/\\ d # published\n    /\\ durable'", replace = "/\\ TRUE\n    /\\ durable'"}]
+
+[[control]]
+id = "ordinary-sees-preview"
+obligation = "release-ledger"
+expect_outcome = "violated"
+why = "A regular catalog lookup leaks the unpublished candidate."
+property = "OrdinaryCannotSeePreview"
+expect_signature = "Invariant OrdinaryCannotSeePreview is violated"
+edit = [{file = "verification/models/ReleaseLedger.tla", find = "IF published = None \\/ blocked THEN {} ELSE {published}", replace = "IF blocked THEN {} ELSE IF published = None /\\ candidate # None THEN {candidate}\n    ELSE IF published = None THEN {} ELSE {published}"}]
+
+[[control]]
+id = "preview-grant-for-wrong-digest"
+obligation = "release-ledger"
+expect_outcome = "violated"
+why = "A preview grant for A can fetch candidate B."
+property = "PreviewRequiresScopedGrant"
+expect_signature = "Invariant PreviewRequiresScopedGrant is violated"
+edit = [{file = "verification/models/ReleaseLedger.tla", find = "/\\ d = grant\n    /\\ d = candidate", replace = "/\\ TRUE\n    /\\ d = candidate"}]
+
+[[control]]
+id = "ticket-bypasses-quarantine"
+obligation = "release-ledger"
+expect_outcome = "violated"
+why = "An already issued gateway ticket ignores the current authorization decision."
+property = "RevocationStopsNewGatewayReads"
+expect_signature = "Invariant RevocationStopsNewGatewayReads is violated"
+edit = [{file = "verification/models/ReleaseLedger.tla", find = "/\\ d = published\n    /\\ d \\in durable\n    /\\ ~blocked", replace = "/\\ d = published\n    /\\ d \\in durable\n    /\\ TRUE"}]
+
+[[control]]
+id = "wrong-engine-receipt-boundary"
+obligation = "release-boundary"
+expect_outcome = "violated"
+why = "A receipt generated with the wrong engine satisfies the local approval predicate."
+property = "PublicationBoundary"
+expect_signature = "Invariant PublicationBoundary is violated"
+edit = [{file = "verification/models/ReleaseLedger.tla", find = "/\\ r.engine = \"expected\"", replace = "/\\ TRUE"}]
+
+[[control]]
+id = "wrong-preview-grant-boundary"
+obligation = "release-boundary"
+expect_outcome = "violated"
+why = "A candidate can be fetched under a different digest grant."
+property = "ScopedPreviewBoundary"
+expect_signature = "Invariant ScopedPreviewBoundary is violated"
+edit = [{file = "verification/models/ReleaseLedger.tla", find = "/\\ d = grant\n    /\\ d = candidate", replace = "/\\ TRUE\n    /\\ d = candidate"}]
+
+[[control]]
+id = "promotion-disabled"
+obligation = "release-reachable"
+expect_outcome = "violated"
+why = "A no-publication model passes most safety conditions vacuously but cannot reach the end-to-end witness."
+expect_signature = "witness unreachable"
+edit = [{file = "verification/models/ReleaseLedger.tla", find = "Promote(d) ==\n    /\\ published = None", replace = "Promote(d) ==\n    /\\ FALSE"}]
+
+[[control]]
+id = "partial-export"
+obligation = "snapshot-closure"
+expect_outcome = "violated"
+why = "A manifest is sealed with an incomplete declared object set."
+property = "SnapshotIsComplete"
+expect_signature = "Invariant SnapshotIsComplete is violated"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "Seal ==\n    /\\ source = Objects", replace = "Seal ==\n    /\\ source # {}"}]
+
+[[control]]
+id = "partial-restore"
+obligation = "snapshot-closure"
+expect_outcome = "violated"
+why = "A nested module is absent on a client-visible admitted snapshot."
+property = "ReadyIncludesTransitiveObjects"
+expect_signature = "Invariant ReadyIncludesTransitiveObjects is violated"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "/\\ restored = Objects\n    /\\ target.installed = target.pin", replace = "/\\ restored \\cup {\"nested-module\"} = Objects\n    /\\ target.installed = target.pin"}]
+
+[[control]]
+id = "ignore-checkpoint"
+obligation = "snapshot-closure"
+expect_outcome = "violated"
+why = "A previously installed checkpoint authorizes admission after the target learns a different pin."
+property = "ReadyEnforcesTrustedPolicy"
+expect_signature = "Invariant ReadyEnforcesTrustedPolicy is violated"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "/\\ restored = Objects\n    /\\ target.installed = target.pin", replace = "/\\ restored = Objects\n    /\\ TRUE"}]
+
+[[control]]
+id = "ignore-revocation"
+obligation = "snapshot-closure"
+expect_outcome = "violated"
+why = "Restoration ignores an explicitly installed denial."
+property = "ReadyRespectsRevocation"
+expect_signature = "Invariant ReadyRespectsRevocation is violated"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "/\\ target.denials \\cap Objects = {}\n    /\\ target' = [target EXCEPT !.admitted = TRUE]", replace = "/\\ TRUE\n    /\\ target' = [target EXCEPT !.admitted = TRUE]"}]
+
+[[control]]
+id = "recovery-disabled"
+obligation = "snapshot-reachable"
+expect_outcome = "violated"
+why = "A never-ready restore holds safety conditions without exercising a real offline recovery."
+expect_signature = "witness unreachable"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "Recover ==\n    /\\ ~world.network", replace = "Recover ==\n    /\\ FALSE"}]
+
+[[control]]
+id = "release-ledger-retained-candidate"
+obligation = "release-ledger"
+expect_outcome = "satisfied"
+why = "A restart retains staging metadata but drops the volatile report. Safe promotion and preview still work."
+edit = [{file = "verification/models/ReleaseLedger.tla", find = "Restart ==\n    /\\ candidate' = None", replace = "Restart ==\n    /\\ candidate' = candidate"}]
+
+[[control]]
+id = "release-boundary-retained-candidate"
+obligation = "release-boundary"
+expect_outcome = "satisfied"
+why = "A restart retains staging metadata but drops the volatile report. Safe promotion and preview still work."
+edit = [{file = "verification/models/ReleaseLedger.tla", find = "Restart ==\n    /\\ candidate' = None", replace = "Restart ==\n    /\\ candidate' = candidate"}]
+
+[[control]]
+id = "release-reachable-retained-candidate"
+obligation = "release-reachable"
+expect_outcome = "satisfied"
+why = "A restart retains staging metadata but drops the volatile report. Safe promotion and preview still work."
+edit = [{file = "verification/models/ReleaseLedger.tla", find = "Restart ==\n    /\\ candidate' = None", replace = "Restart ==\n    /\\ candidate' = candidate"}]
+
+[[control]]
+id = "snapshot-closure-isolated-restore"
+obligation = "snapshot-closure"
+expect_outcome = "satisfied"
+why = "An operator requires blob admission to run inside the disconnected restore environment. A complete recovery is still reachable."
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "RestorePart(o) ==\n    /\\ o \\in bundle", replace = "RestorePart(o) ==\n    /\\ ~world.network\n    /\\ o \\in bundle"}]
+
+[[control]]
+id = "snapshot-reachable-isolated-restore"
+obligation = "snapshot-reachable"
+expect_outcome = "satisfied"
+why = "An operator requires blob admission to run inside the disconnected restore environment. A complete recovery is still reachable."
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "RestorePart(o) ==\n    /\\ o \\in bundle", replace = "RestorePart(o) ==\n    /\\ ~world.network\n    /\\ o \\in bundle"}]
+
+[[control]]
+id = "install-before-cutoff"
+obligation = "snapshot-closure"
+expect_outcome = "violated"
+why = "An authenticated checkpoint arrives before its cutoff and a receiver installs it early."
+property = "PolicyLeaseAtInstall"
+expect_signature = "Invariant PolicyLeaseAtInstall is violated"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "/\\ world.now >= Cutoff(epoch)", replace = "/\\ TRUE"}]
+
+[[control]]
+id = "admit-after-lease"
+obligation = "snapshot-closure"
+expect_outcome = "violated"
+why = "An interrupted restore can finish and be admitted after the authorizing lease expires."
+property = "PolicyLeaseAtAdmission"
+expect_signature = "Invariant PolicyLeaseAtAdmission is violated"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "/\\ LeaseOpen(target.installed)\n    /\\ target.denials \\cap Objects = {}\n    /\\ target' = [target EXCEPT !.admitted = TRUE]", replace = "/\\ target.installed \\in Epochs\n    /\\ target.denials \\cap Objects = {}\n    /\\ target' = [target EXCEPT !.admitted = TRUE]"}]
+
+[[control]]
+id = "mint-past-signed-expiry"
+obligation = "snapshot-closure"
+expect_outcome = "violated"
+why = "An already admitted restore can mint tickets when the signature's lease has expired but the age limit has not."
+property = "PolicyLeaseAtMint"
+expect_signature = "Invariant PolicyLeaseAtMint is violated"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "MintTicket ==\n    /\\ target.admitted\n    /\\ target.installed = target.pin\n    /\\ LeaseOpen(target.installed)", replace = "MintTicket ==\n    /\\ target.admitted\n    /\\ target.installed = target.pin\n    /\\ world.now - Cutoff(target.installed) < MaxPolicyAge"}]
+
+[[control]]
+id = "redeem-past-maximum-age"
+obligation = "snapshot-closure"
+expect_outcome = "violated"
+why = "A previously minted ticket redeems past the operator age limit while the signed window is still open."
+property = "PolicyLeaseAtRedemption"
+expect_signature = "Invariant PolicyLeaseAtRedemption is violated"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "RedeemTicket ==\n    /\\ target.ticket # 0\n    /\\ target.installed = target.pin\n    /\\ LeaseOpen(target.installed)", replace = "RedeemTicket ==\n    /\\ target.ticket # 0\n    /\\ target.installed = target.pin\n    /\\ world.now < SignedExpiry(target.installed)"}]
+
+[[control]]
+id = "redeem-after-pin-changed"
+obligation = "snapshot-closure"
+expect_outcome = "violated"
+why = "A held ticket trusts a previously installed checkpoint after a different operator pin arrives."
+property = "ServingUsesTrustedPolicy"
+expect_signature = "Invariant ServingUsesTrustedPolicy is violated"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "RedeemTicket ==\n    /\\ target.ticket # 0\n    /\\ target.installed = target.pin", replace = "RedeemTicket ==\n    /\\ target.ticket # 0\n    /\\ TRUE"}]
+
+[[control]]
+id = "install-older-valid-epoch"
+obligation = "snapshot-closure"
+expect_outcome = "violated"
+why = "A previously signed lease still within its own window can lower the installed policy floor."
+property = "InstalledFloorNeverRollsBack"
+expect_signature = "Invariant InstalledFloorNeverRollsBack is violated"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "/\\ target.pin >= target.installed", replace = "/\\ TRUE"}]
+
+[[control]]
+id = "restart-loses-installed-floor"
+obligation = "snapshot-closure"
+expect_outcome = "violated"
+why = "A process restart can forget the installed recovery floor."
+property = "InstalledFloorNeverRollsBack"
+expect_signature = "Invariant InstalledFloorNeverRollsBack is violated"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "Restart ==\n    /\\ target' = [target EXCEPT !.admitted = FALSE]", replace = "Restart ==\n    /\\ target' = [target EXCEPT !.admitted = FALSE, !.installed = 0]"}]
+
+[[control]]
+id = "replace-committed-denials"
+obligation = "snapshot-closure"
+expect_outcome = "violated"
+why = "Loading a newer checkpoint that omits an earlier denial can erase the committed denial."
+property = "CommittedDenialsNeverDisappear"
+expect_signature = "Invariant CommittedDenialsNeverDisappear is violated"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "!.denials = @ \\cup RevokedAt(target.pin)", replace = "!.denials = RevokedAt(target.pin)"}]
+
+[[control]]
+id = "redeem-with-committed-denial"
+obligation = "snapshot-closure"
+expect_outcome = "violated"
+why = "A held ticket bypasses the updated persistent policy denial."
+property = "GatewayRespectsRevocation"
+expect_signature = "Invariant GatewayRespectsRevocation is violated"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "/\\ target.denials \\cap Objects = {}\n    /\\ last' = Observe(\"redeem\"", replace = "/\\ TRUE\n    /\\ last' = Observe(\"redeem\""}]
+
+[[control]]
+id = "advance-is-omniscient"
+obligation = "snapshot-reachable"
+expect_outcome = "violated"
+why = "Redeeming requires awareness of the upstream checkpoint without any new input across the partition."
+expect_signature = "witness unreachable"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "RedeemTicket ==\n    /\\ target.ticket # 0", replace = "RedeemTicket ==\n    /\\ target.ticket # 0\n    /\\ target.installed = world.upstream"}]
+
+[[control]]
+id = "held-ticket-bypasses-later-denial"
+obligation = "snapshot-refusals"
+expect_outcome = "violated"
+why = "A later lease can redeem a retained ticket even though the previous checkpoint committed a denial."
+expect_signature = "witness unreachable"
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "/\\ target.denials \\cap Objects = {}\n    /\\ last' = Observe(\"redeem\"", replace = "/\\ TRUE\n    /\\ last' = Observe(\"redeem\""}]
+
+[[control]]
+id = "snapshot-refusals-isolated-restore"
+obligation = "snapshot-refusals"
+expect_outcome = "satisfied"
+why = "Limiting artifact restoration to the isolated environment preserves both denial checks."
+edit = [{file = "verification/models/SnapshotClosure.tla", find = "RestorePart(o) ==\n    /\\ o \\in bundle", replace = "RestorePart(o) ==\n    /\\ ~world.network\n    /\\ o \\in bundle"}]

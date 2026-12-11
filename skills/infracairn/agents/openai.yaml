@@ -1,0 +1,7 @@
+interface:
+  display_name: "InfraCairn"
+  short_description: "Review and publish exact registry releases"
+  default_prompt: "Use $infracairn to inspect exact Terraform or OpenTofu registry releases, compare their contracts, and explain what the evidence permits."
+
+policy:
+  allow_implicit_invocation: true

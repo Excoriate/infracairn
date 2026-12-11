@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Repository checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.0'
+          package-manager-cache: false
+      - run: make check
+      - name: Install Chromium
+        working-directory: web
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+      - run: make web-test
+      - run: make web-live-test
+      - run: make agent-check
+
+  integration:
+    name: Stock CLI integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.0'
+          package-manager-cache: false
+      - name: Install pinned Terraform and OpenTofu archives
+        shell: bash
+        run: |
+          cli_dir="$(mktemp -d "${RUNNER_TEMP}/infracairn-cli.XXXXXX")"
+          cd "$cli_dir"
+
+          # Expected hashes are from the upstream signed release manifests.
+          terraform_archive=terraform_1.17.3_linux_amd64.zip
+          tofu_archive=tofu_1.13.11_linux_amd64.zip
+          curl --fail --silent --show-error --location --retry 2 \
+            "https://releases.hashicorp.com/terraform/1.17.3/$terraform_archive" --output "$terraform_archive"
+          curl --fail --silent --show-error --location --retry 2 \
+            "https://github.com/opentofu/opentofu/releases/download/v1.13.11/$tofu_archive" --output "$tofu_archive"
+          sha256sum --check --strict <<SUMS
+          c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510  $terraform_archive
+          3bbd03884e96daa05e11c94ae3d785ba4506d945993c636868eb9b847e3298ba  $tofu_archive
+          SUMS
+          unzip -q "$terraform_archive" terraform
+          unzip -q "$tofu_archive" tofu
+          ./terraform version -json
+          ./tofu version -json
+          printf '%s\n' "$cli_dir" >> "$GITHUB_PATH"
+      - run: make build
+      - run: make integration
+
+  formal:
+    name: Formal laws and controls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: make verify
+
+  required:
+    name: CI required
+    if: ${{ always() }}
+    needs:
+      - checks
+      - integration
+      - formal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require all verification jobs to succeed
+        shell: bash
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'type == "object" and length > 0 and all(.[]; .result == "success")' <<<"$JOB_RESULTS"

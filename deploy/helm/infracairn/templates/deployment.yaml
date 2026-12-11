@@ -1,0 +1,158 @@
+{{- include "infracairn.validate" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "infracairn.fullname" . }}
+  labels:
+    {{- include "infracairn.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      {{- include "infracairn.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "infracairn.selectorLabels" . | nindent 8 }}
+        {{- if and (eq .Values.storage.backend "azure") (not .Values.secret.azureConnectionStringKey) }}
+        azure.workload.identity/use: "true"
+        {{- end }}
+      annotations:
+        infracairn/configuration-revision: {{ .Values.configurationRevision | quote }}
+    spec:
+      serviceAccountName: {{ include "infracairn.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "infracairn.selectorLabels" . | nindent 14 }}
+      containers:
+        - name: registry
+          image: {{ include "infracairn.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [serve]
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          env:
+            - name: INFRACAIRN_LISTEN
+              value: ":8080"
+            - name: INFRACAIRN_PUBLIC_URL
+              value: {{ .Values.publicURL | quote }}
+            - name: INFRACAIRN_DATABASE
+              value: postgres
+            - name: INFRACAIRN_DATABASE_URL_FILE
+              value: /run/secrets/infracairn/database-url
+            - name: INFRACAIRN_CREDENTIALS_FILE
+              value: /run/secrets/infracairn/credentials.json
+            - name: INFRACAIRN_TICKET_KEY_FILE
+              value: /run/secrets/infracairn/ticket-key
+            {{- if .Values.secret.trustedKeysKey }}
+            - name: INFRACAIRN_TRUSTED_KEYS_FILE
+              value: /run/secrets/infracairn/trusted-keys.json
+            {{- end }}
+            - name: INFRACAIRN_DATA_DIR
+              value: /var/lib/infracairn
+            - name: INFRACAIRN_UPLOAD_DIR
+              value: /var/lib/infracairn/uploads
+            - name: TMPDIR
+              value: /var/lib/infracairn
+            - name: INFRACAIRN_STORAGE
+              value: {{ .Values.storage.backend }}
+            {{- if eq .Values.storage.backend "s3" }}
+            - name: INFRACAIRN_S3_BUCKET
+              value: {{ .Values.storage.s3.bucket | quote }}
+            - name: INFRACAIRN_S3_REGION
+              value: {{ .Values.storage.s3.region | quote }}
+            {{- if .Values.storage.s3.endpoint }}
+            - name: INFRACAIRN_S3_ENDPOINT
+              value: {{ .Values.storage.s3.endpoint | quote }}
+            {{- end }}
+            - name: INFRACAIRN_S3_USE_PATH_STYLE
+              value: {{ .Values.storage.s3.usePathStyle | toString | quote }}
+            {{- else }}
+            - name: INFRACAIRN_AZURE_CONTAINER
+              value: {{ .Values.storage.azure.container | quote }}
+            {{- if .Values.secret.azureConnectionStringKey }}
+            - name: INFRACAIRN_AZURE_CONNECTION_STRING_FILE
+              value: /run/secrets/infracairn/azure-connection-string
+            {{- else }}
+            - name: INFRACAIRN_AZURE_ENDPOINT
+              value: {{ .Values.storage.azure.endpoint | quote }}
+            {{- end }}
+            {{- end }}
+          volumeMounts:
+            - name: registry-secrets
+              mountPath: /run/secrets/infracairn
+              readOnly: true
+            - name: scratch
+              mountPath: /var/lib/infracairn
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 45
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: scratch
+          emptyDir:
+            sizeLimit: {{ .Values.scratchSizeLimit | quote }}
+        - name: registry-secrets
+          secret:
+            secretName: {{ .Values.secret.name | quote }}
+            defaultMode: 288
+            items:
+              - key: {{ .Values.secret.databaseURLKey | quote }}
+                path: database-url
+              - key: {{ .Values.secret.credentialsKey | quote }}
+                path: credentials.json
+              - key: {{ .Values.secret.ticketKey | quote }}
+                path: ticket-key
+              {{- if .Values.secret.trustedKeysKey }}
+              - key: {{ .Values.secret.trustedKeysKey | quote }}
+                path: trusted-keys.json
+              {{- end }}
+              {{- if .Values.secret.azureConnectionStringKey }}
+              - key: {{ .Values.secret.azureConnectionStringKey | quote }}
+                path: azure-connection-string
+              {{- end }}

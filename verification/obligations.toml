@@ -1,0 +1,136 @@
+schema = "fv-obligations/1"
+
+[[obligation]]
+id = "release-ledger"
+required = true
+property_kind = "safety"
+subject = "model"
+backend = "tlc"
+timeout_s = 45
+tool_version_cmd = ["java", "-version"]
+tool_digests = {TLA2TOOLS_JAR = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"}
+correspondence = "none"
+cwd = "verification/models"
+snapshot_exclude = [".ai", ".design", "web/node_modules", "web/dist", "dist", "build", "verification/.toolcache", "verification/__pycache__"]
+authority = ".ai/research/03-protocol-and-architecture.md, .ai/research/07-module-contract-and-storage.md"
+law = "One coordinate commits at most one digest and uses durable bytes, exact evidence, scoped preview and current gateway revocation."
+interpretation = "All reachable states: immutable first digest, exact durable approval, unpublished versions invisible, non-matching grants refused, blocked gateway reads denied."
+required_evidence = "finite-model-complete"
+properties = ["ImmutableCoordinate", "PromotionHasExactEvidence", "PromotionHasDurableArtifact", "OrdinaryCannotSeePreview", "PreviewRequiresScopedGrant", "RevocationStopsNewGatewayReads"]
+command = ["java", "-XX:+UseParallelGC", "-Xmx512m", "-cp", "${TLA2TOOLS_JAR}", "tlc2.TLC", "-workers", "1", "-config", "ReleaseLedger.cfg", "ReleaseLedger.tla"]
+law_inputs = ["verification/laws.md", "verification/models/ReleaseLedger.tla", "verification/models/ReleaseLedger.cfg"]
+assumptions = ["1 coordinate; 2 digests; 11 single-slot report variants; 2 policy epochs; atomic coordinate activation; no fairness"]
+exclusions = ["Production persistence and HTTP; real digest and identity verification; multiple coordinates; clock and policy propagation; issued direct storage redirects"]
+
+[[obligation]]
+id = "release-boundary"
+required = true
+property_kind = "safety"
+subject = "model"
+backend = "tlc"
+timeout_s = 45
+tool_version_cmd = ["java", "-version"]
+tool_digests = {TLA2TOOLS_JAR = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"}
+correspondence = "none"
+cwd = "verification/models"
+snapshot_exclude = [".ai", ".design", "web/node_modules", "web/dist", "dist", "build", "verification/.toolcache", "verification/__pycache__"]
+authority = ".ai/research/07-module-contract-and-storage.md#release-check"
+law = "Only the exact receipt and a matching candidate preview grant satisfy the known boundaries."
+interpretation = "All reachable candidate states, one exact and ten mismatched reports, and authorized, wrong-digest, and ordinary preview requests."
+required_evidence = "finite-model-complete"
+properties = ["ScopedPreviewBoundary", "PublicationBoundary"]
+command = ["java", "-XX:+UseParallelGC", "-Xmx512m", "-cp", "${TLA2TOOLS_JAR}", "tlc2.TLC", "-workers", "1", "-config", "ReleaseBoundary.cfg", "ReleaseLedger.tla"]
+law_inputs = ["verification/laws.md", "verification/models/ReleaseLedger.tla", "verification/models/ReleaseBoundary.cfg"]
+assumptions = ["1 coordinate; 2 digests; 11 single-slot report variants; 2 policy epochs; atomic coordinate activation; no fairness"]
+exclusions = ["Production persistence and HTTP; real digest and identity verification; multiple coordinates; clock and policy propagation; issued direct storage redirects"]
+
+[[obligation]]
+id = "release-reachable"
+required = true
+property_kind = "safety"
+subject = "model"
+backend = "tlc"
+timeout_s = 45
+tool_version_cmd = ["java", "-version"]
+tool_digests = {TLA2TOOLS_JAR = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"}
+correspondence = "none"
+cwd = "verification/models"
+snapshot_exclude = [".ai", ".design", "web/node_modules", "web/dist", "dist", "build", "verification/.toolcache", "verification/__pycache__"]
+authority = "derived: feasibility guard for release-ledger and release-boundary"
+law = "The scoped lifecycle reaches a published artifact, a competing candidate, a previously issued gateway ticket, and subsequent quarantine."
+interpretation = "Start empty and traverse real state changes to reach a committed release and a competing candidate with retained ticket and quarantine."
+required_evidence = "finite-model-trace"
+properties = ["NoReleaseLifecycleWitness"]
+command = ["java", "-XX:+UseParallelGC", "-Xmx512m", "-cp", "${TLA2TOOLS_JAR}", "tlc2.TLC", "-workers", "1", "-config", "ReleaseWitness.cfg", "ReleaseLedger.tla"]
+law_inputs = ["verification/laws.md", "verification/models/ReleaseLedger.tla", "verification/models/ReleaseWitness.cfg"]
+assumptions = ["1 coordinate; 2 digests; 11 single-slot report variants; 2 policy epochs; atomic coordinate activation; no fairness"]
+exclusions = ["Production persistence and HTTP; real digest and identity verification; multiple coordinates; clock and policy propagation; issued direct storage redirects"]
+witness = true
+
+[[obligation]]
+id = "snapshot-closure"
+required = true
+property_kind = "safety"
+subject = "model"
+backend = "tlc"
+timeout_s = 45
+tool_version_cmd = ["java", "-version"]
+tool_digests = {TLA2TOOLS_JAR = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"}
+correspondence = "none"
+cwd = "verification/models"
+snapshot_exclude = [".ai", ".design", "web/node_modules", "web/dist", "dist", "build", "verification/.toolcache", "verification/__pycache__"]
+authority = ".ai/research/03-protocol-and-architecture.md, .ai/research/07-module-contract-and-storage.md"
+law = "Offline recovery and new delivery require a complete local restore, the pinned authenticated lease within its cutoff window, and enforcement of persistent local policy."
+interpretation = "All reachable decisions: complete closure, pinned checkpoint at admission and both serving boundaries, exclusive signed expiry and maximum age, monotonic installed floor and committed denials."
+required_evidence = "finite-model-complete"
+properties = ["SnapshotIsComplete", "ReadyIncludesTransitiveObjects", "ReadyEnforcesTrustedPolicy", "ReadyRespectsRevocation", "PolicyLeaseAtInstall", "PolicyLeaseAtAdmission", "PolicyLeaseAtMint", "PolicyLeaseAtRedemption", "ServingUsesTrustedPolicy", "GatewayRespectsRevocation", "InstalledFloorNeverRollsBack", "CommittedDenialsNeverDisappear"]
+command = ["java", "-XX:+UseParallelGC", "-Xmx512m", "-cp", "${TLA2TOOLS_JAR}", "tlc2.TLC", "-workers", "1", "-config", "SnapshotClosure.cfg", "SnapshotClosure.tla"]
+law_inputs = ["verification/laws.md", "verification/models/SnapshotClosure.tla", "verification/models/SnapshotClosure.cfg"]
+assumptions = ["3 verified objects; 4 authenticated checkpoint epochs; 8 local clock ticks; 1 target; 1 held ticket; one-way disconnection; no fairness"]
+exclusions = ["Actual transport, cryptography and storage; clock rollback and skew; external pin freshness; database-image rollback; multiple targets and platform inventories; in-flight streams"]
+
+[[obligation]]
+id = "snapshot-reachable"
+required = true
+property_kind = "safety"
+subject = "model"
+backend = "tlc"
+timeout_s = 45
+tool_version_cmd = ["java", "-version"]
+tool_digests = {TLA2TOOLS_JAR = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"}
+correspondence = "none"
+cwd = "verification/models"
+snapshot_exclude = [".ai", ".design", "web/node_modules", "web/dist", "dist", "build", "verification/.toolcache", "verification/__pycache__"]
+authority = "derived: feasibility guard for snapshot-closure"
+law = "Within the installed lease, an isolated restore can complete and serve from its pinned checkpoint after an unseen upstream revocation."
+interpretation = "Restore and admit all three objects at checkpoint two, issue a ticket before the next upstream advance, and redeem offline within the installed lease."
+required_evidence = "finite-model-trace"
+properties = ["NoCurrentOfflineRestoreWitness"]
+command = ["java", "-XX:+UseParallelGC", "-Xmx512m", "-cp", "${TLA2TOOLS_JAR}", "tlc2.TLC", "-workers", "1", "-config", "SnapshotWitness.cfg", "SnapshotClosure.tla"]
+law_inputs = ["verification/laws.md", "verification/models/SnapshotClosure.tla", "verification/models/SnapshotWitness.cfg"]
+assumptions = ["3 verified objects; 4 authenticated checkpoint epochs; 8 local clock ticks; 1 target; 1 held ticket; one-way disconnection; no fairness"]
+exclusions = ["Actual transport, cryptography and storage; clock rollback and skew; external pin freshness; database-image rollback; multiple targets and platform inventories; in-flight streams"]
+witness = true
+
+[[obligation]]
+id = "snapshot-refusals"
+required = true
+property_kind = "safety"
+subject = "model"
+backend = "tlc"
+timeout_s = 45
+tool_version_cmd = ["java", "-version"]
+tool_digests = {TLA2TOOLS_JAR = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"}
+correspondence = "none"
+cwd = "verification/models"
+snapshot_exclude = [".ai", ".design", "web/node_modules", "web/dist", "dist", "build", "verification/.toolcache", "verification/__pycache__"]
+authority = ".ai/reviews/prd-challenge.md#ic-01--offline-freshness-needs-an-operator-visible-cutoff"
+law = "A held ticket can survive the request history that leads to lease refusal and later to persistent denial."
+interpretation = "Reach refusal of minting and redemption at the exclusive age boundary, then apply a denial and a newer lease that omits it. Refuse redemption of the same held ticket again."
+required_evidence = "finite-model-trace"
+properties = ["NoOfflineRefusalWitness"]
+command = ["java", "-XX:+UseParallelGC", "-Xmx512m", "-cp", "${TLA2TOOLS_JAR}", "tlc2.TLC", "-workers", "1", "-config", "SnapshotRefusalWitness.cfg", "SnapshotClosure.tla"]
+law_inputs = ["verification/laws.md", "verification/models/SnapshotClosure.tla", "verification/models/SnapshotRefusalWitness.cfg"]
+assumptions = ["3 verified objects; 4 authenticated checkpoint epochs; 8 local clock ticks; 1 target; 1 held ticket; one-way disconnection; no fairness"]
+exclusions = ["Actual transport, cryptography and storage; clock rollback and skew; external pin freshness; database-image rollback; multiple targets and platform inventories; in-flight streams"]
+witness = true
